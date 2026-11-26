@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ago, api, flag } from "./client";
+import { ago, api, Place } from "./client";
 import BotSettings from "./bot-settings";
 import { Headshot } from "./headshot";
-import { visitorName } from "./inbox";
 
 function useRunner() {
     const [busy, setBusy] = useState(false);
@@ -76,9 +75,9 @@ export function Visitors({ company, bots, signal, onOpenChat }) {
         {visitors?.length > 0 && <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Visitor</th><th>Location</th><th>Current page</th><th>Device</th><th>On site</th><th>Chat</th></tr></thead>
             <tbody>{visitors.map((visitor, index) => <tr key={index}>
-                <td><strong>{visitor.name || visitorName(visitor, String(index).padStart(4, "0"))}</strong>
+                <td><strong>{visitor.name || "Visitor " + (index + 1)}</strong>
                     <small>{visitor.ip}{visitor.visits > 1 ? ` · visit ${visitor.visits}` : ""}</small></td>
-                <td>{flag(visitor.countryCode)} {[visitor.city, visitor.country].filter(Boolean).join(", ") || "Unknown"}</td>
+                <td><Place visitor={visitor} /></td>
                 <td className="page-cell">{visitor.url ? <a href={visitor.url} target="_blank" rel="noopener noreferrer">{visitor.title || visitor.url}</a> : "—"}
                     {visitor.referrer && <small>from {(() => { try { return new URL(visitor.referrer).host; } catch { return ""; } })()}</small>}
                     {bots.length > 1 && <small>{bots.find(bot => bot.id === visitor.bot)?.name}</small>}</td>

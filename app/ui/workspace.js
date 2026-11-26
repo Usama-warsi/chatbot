@@ -22,7 +22,7 @@ export default function Workspace({ session, onLogout }) {
         const wanted = initial.current.company || readSetting("company", "");
         return session.companies.some(item => item.id === wanted) ? wanted : session.companies[0]?.id || "";
     });
-    const [section, setSection] = useState(() => sections[initial.current.section] ? initial.current.section : "inbox");
+    const [section, setSection] = useState(() => sections[initial.current.section] ? initial.current.section : "visitors");
     const [focus, setFocus] = useState(initial.current.chat || "");
     const [overview, setOverview] = useState(null);
     const [members, setMembers] = useState([]);

@@ -1,19 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ago, api, dateTime, flag, initials, timeOnly, useChannel } from "./client";
+import { ago, api, dateTime, Flag, initials, Place, timeOnly, useChannel } from "./client";
 
 const views = [["open", "Open"], ["mine", "Mine"], ["unassigned", "Unassigned"], ["closed", "Closed"], ["all", "All"]];
 const roleNames = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Status", note: "Internal note" };
 
 export function visitorName(visitor, id) {
-    return visitor?.name || (visitor?.city ? `Visitor from ${visitor.city}` : visitor?.country ? `Visitor from ${visitor.country}` : "Visitor " + id.slice(0, 4).toUpperCase());
+    return visitor?.name || visitor?.city || visitor?.country || "Visitor " + id.slice(0, 4).toUpperCase();
 }
 
 function Avatar({ visitor, id }) {
-    const mark = flag(visitor?.countryCode);
     return <span className="avatar" aria-hidden="true">
-        {mark || initials(visitorName(visitor, id))}
+        {visitor?.countryCode ? <Flag code={visitor.countryCode} size={22} /> : initials(visitorName(visitor, id))}
         {visitor?.online && <i className="online-dot" />}
     </span>;
 }
@@ -143,7 +142,7 @@ function Details({ current, bots, members, me, busy, act }) {
     const [email, setEmail] = useState(visitor.email || "");
     const [editing, setEditing] = useState(false);
     const rows = [
-        ["Location", [flag(visitor.countryCode), [visitor.city, visitor.region, visitor.country].filter(Boolean).join(", ")].filter(Boolean).join(" ") || "Unknown"],
+        ["Location", <Place key="place" visitor={visitor} />],
         ["IP address", visitor.ip],
         ["Device", [visitor.device, visitor.os].filter(Boolean).join(" · ")],
         ["Browser", visitor.browser],

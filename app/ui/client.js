@@ -104,8 +104,19 @@ export function ago(value) {
     return Math.floor(seconds / 86400) + "d ago";
 }
 
-export function flag(code) {
-    return /^[A-Z]{2}$/i.test(code || "") ? String.fromCodePoint(...[...code.toUpperCase()].map(c => 127397 + c.charCodeAt(0))) : "";
+// Flag images instead of emoji: Windows browsers render flag emoji as plain letters.
+export function Flag({ code, size = 20 }) {
+    if (!/^[A-Z]{2}$/i.test(code || "")) return null;
+    const country = code.toLowerCase();
+    return <img className="flag" src={`https://flagcdn.com/w40/${country}.png`} alt={code.toUpperCase()} title={code.toUpperCase()}
+        width={size} height={Math.round(size * .75)} loading="lazy" />;
+}
+
+// Flag plus city (or the country when the city is unknown).
+export function Place({ visitor, fallback = "Unknown" }) {
+    const name = visitor?.city || visitor?.country;
+    if (!name && !visitor?.countryCode) return <span className="muted">{fallback}</span>;
+    return <span className="place"><Flag code={visitor.countryCode} />{name && <span>{name}</span>}</span>;
 }
 
 export function initials(value) {

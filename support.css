@@ -341,3 +341,8 @@ button.stat-card:disabled { opacity: 1; }
 .chip { background: var(--highlight); color: var(--ivory); border: 1px solid #6554a2; border-radius: 999px; padding: .2rem .6rem; font-size: .78rem; font-weight: 600; }
 .role-list { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .55rem; color: var(--muted); }
 .role-list strong { color: var(--ivory); display: inline-block; min-width: 7rem; }
+
+/* Country flags */
+.flag { display: inline-block; vertical-align: middle; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px #ffffff22; }
+.place { display: inline-flex; align-items: center; gap: .45rem; }
+.avatar .flag { border-radius: 3px; }
