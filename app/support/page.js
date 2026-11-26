@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import BotSettings from "./bot-settings";
 
 const roles = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Chat status" };
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
@@ -41,7 +42,7 @@ function Login({ onLogin }) {
         setError("");
         try {
             const result = await api("/api/auth", { action: name, email, token });
-            if (name === "verify") onLogin(result.email);
+            if (name === "verify") onLogin(result);
             else {
                 const stamp = Date.now();
                 setSent(true);
@@ -73,6 +74,10 @@ function Login({ onLogin }) {
                     value={email} onChange={event => setEmail(event.target.value)} required />
             </>}
             <button className="primary" type="submit" disabled={busy}>{sent ? "Verify and sign in" : "Email me a code"}</button>
+            {!sent && <button className="secondary existing-code" type="button" disabled={busy} onClick={event => {
+                if (!event.currentTarget.form.reportValidity()) return;
+                setError(""); setNotice(""); setSent(true);
+            }}>I already have a code</button>}
             {notice && <p className="form-notice" role="status">{notice}</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
         </form>
@@ -85,7 +90,7 @@ function Login({ onLogin }) {
     </section>;
 }
 
-function Inbox({ email, onLogout }) {
+function Inbox({ bot, onLogout }) {
     const [conversations, setConversations] = useState([]);
     const [selected, setSelected] = useState("");
     const [thread, setThread] = useState(null);
@@ -97,13 +102,14 @@ function Inbox({ email, onLogout }) {
     const messages = useRef(null);
     const retry = useRef(null);
     const current = thread?.id === selected ? thread : null;
+    const scope = "?bot=" + encodeURIComponent(bot);
 
     useEffect(() => {
         let active = true;
         let timer;
         async function poll() {
             try {
-                const result = await api("/api/support");
+                const result = await api("/api/support" + scope);
                 if (!active) return;
                 setConversations(result.conversations);
                 setStatus("Connected");
@@ -116,7 +122,7 @@ function Inbox({ email, onLogout }) {
         }
         poll();
         return () => { active = false; clearTimeout(timer); };
-    }, [onLogout]);
+    }, [scope, onLogout]);
 
     useEffect(() => {
         if (!selected) return;
@@ -124,7 +130,7 @@ function Inbox({ email, onLogout }) {
         let timer;
         async function poll() {
             try {
-                const snapshot = await api("/api/support/" + selected);
+                const snapshot = await api("/api/support/" + selected + scope);
                 if (active) setThread(previous => previous?.id === selected && previous.revision > snapshot.revision ? previous : snapshot);
             } catch (problem) {
                 if (!active) return;
@@ -135,24 +141,11 @@ function Inbox({ email, onLogout }) {
         }
         poll();
         return () => { active = false; clearTimeout(timer); };
-    }, [selected, onLogout]);
+    }, [selected, scope, onLogout]);
 
     useLayoutEffect(() => {
         if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
     }, [current?.id, current?.revision]);
-
-    async function signOut() {
-        setBusy(true);
-        setError("");
-        try {
-            await api("/api/auth", { action: "logout" });
-            onLogout();
-        } catch (problem) {
-            setError(problem.message);
-        } finally {
-            setBusy(false);
-        }
-    }
 
     async function act(action) {
         if (busy || !current) return;
@@ -166,7 +159,7 @@ function Inbox({ email, onLogout }) {
                 if (retry.current?.text !== content) retry.current = { id: crypto.randomUUID(), text: content };
                 data = retry.current;
             }
-            const snapshot = await api(`/api/support/${selected}/${action}`, data);
+            const snapshot = await api(`/api/support/${selected}/${action}${scope}`, data);
             setThread(previous => previous?.id === selected && previous.revision > snapshot.revision ? previous : snapshot);
             setConversations(items => items.map(item => item.id === selected && item.revision < snapshot.revision ? {
                 ...item, mode: snapshot.mode, revision: snapshot.revision, preview: snapshot.messages.at(-1)?.text
@@ -184,12 +177,7 @@ function Inbox({ email, onLogout }) {
     }
 
     const visible = conversations.filter(chat => filter === "all" || chat.mode === filter);
-    return <>
-        <header className="masthead">
-            <h1>Support Inbox</h1>
-            <div className="account"><span>{email}</span><button type="button" onClick={signOut} disabled={busy}>Sign out</button></div>
-        </header>
-        <main>
+    return <main>
             <aside aria-label="Conversations">
                 <div className="thread-header"><label htmlFor="filter">Conversations</label><small role="status">{status}</small></div>
                 <select id="filter" value={filter} onChange={event => setFilter(event.target.value)}>
@@ -237,27 +225,102 @@ function Inbox({ email, onLogout }) {
                 </>}
                 {error && <p id="action-error" role="alert">{error}</p>}
             </section>
-        </main>
+    </main>;
+}
+
+function Dashboard({ session, onLogout }) {
+    const [bots, setBots] = useState(null);
+    const [selected, setSelected] = useState("");
+    const [tab, setTab] = useState("inbox");
+    const [name, setName] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+        api("/api/bots").then(result => {
+            if (!active) return;
+            setBots(result.bots);
+            setSelected(result.bots[0]?.id || "");
+        }).catch(problem => {
+            if (!active) return;
+            if ([401, 403].includes(problem.status)) onLogout();
+            else setError(problem.message);
+        });
+        return () => { active = false; };
+    }, [onLogout]);
+
+    async function action(callback) {
+        setBusy(true); setError("");
+        try { await callback(); }
+        catch (problem) { setError(problem.message); }
+        finally { setBusy(false); }
+    }
+
+    return <>
+        <header className="masthead">
+            <h1>Cynn Chat</h1>
+            <div className="account"><span>{session.email}</span><button type="button" disabled={busy} onClick={() => action(async () => {
+                await api("/api/auth", { action: "logout" });
+                onLogout();
+            })}>Sign out</button></div>
+        </header>
+        <section className="workspace-bar">
+            {bots && <div>
+                <label htmlFor="workspace-bot">Chatbot</label>
+                <select id="workspace-bot" value={selected} onChange={event => {
+                    setSelected(event.target.value);
+                    setTab("inbox");
+                }}>
+                    {!selected && <option value="">Select a chatbot</option>}
+                    {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
+                    {session.admin && <option value="legacy">Legacy conversations</option>}
+                </select>
+            </div>}
+            {session.admin && <form className="create-bot" onSubmit={event => {
+                event.preventDefault();
+                action(async () => {
+                    const bot = await api("/api/bots", { name });
+                    setBots(items => [...(items || []).filter(item => item.id !== bot.id), bot]);
+                    setSelected(bot.id); setTab("settings"); setName("");
+                });
+            }}>
+                <label htmlFor="new-bot">New chatbot</label>
+                <input id="new-bot" value={name} maxLength={80} required onChange={event => setName(event.target.value)} />
+                <button type="submit" disabled={busy || !bots}>Create chatbot</button>
+            </form>}
+            {selected && <nav aria-label="Chatbot dashboard">
+                <button type="button" aria-pressed={tab === "inbox"} onClick={() => setTab("inbox")}>Inbox</button>
+                {selected !== "legacy" && <button type="button" aria-pressed={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>}
+            </nav>}
+            {!selected && bots && <p>{session.admin ? "Create a chatbot to set up its widget and invite your team." : "You have no assigned chatbots."}</p>}
+            {error && <p className="form-error" role="alert">{error}</p>}
+        </section>
+        {selected && (tab === "inbox"
+            ? <Inbox key={selected} bot={selected} onLogout={onLogout} />
+            : <BotSettings key={selected} id={selected} admin={session.admin} api={api} onSaved={bot => {
+                setBots(items => items.map(item => item.id === bot.id ? { id: bot.id, name: bot.name } : item));
+            }} />)}
     </>;
 }
 
 export default function Support() {
-    const [email, setEmail] = useState(undefined);
+    const [session, setSession] = useState(undefined);
     const [error, setError] = useState("");
     const logout = useCallback(() => {
         setError("");
-        setEmail(null);
+        setSession(null);
     }, []);
     useEffect(() => {
         let active = true;
-        api("/api/auth").then(result => { if (active) setEmail(result.email); }).catch(problem => {
+        api("/api/auth").then(result => { if (active) setSession(result); }).catch(problem => {
             if (!active) return;
             if (![401, 403].includes(problem.status)) setError(problem.message);
-            setEmail(null);
+            setSession(null);
         });
         return () => { active = false; };
     }, []);
-    if (email === undefined) return <section className="login-card" role="status">Checking your session…</section>;
-    if (email) return <Inbox email={email} onLogout={logout} />;
-    return <>{error && <p className="startup-error" role="alert">{error}</p>}<Login onLogin={setEmail} /></>;
+    if (session === undefined) return <section className="login-card" role="status">Checking your session…</section>;
+    if (session) return <Dashboard session={session} onLogout={logout} />;
+    return <>{error && <p className="startup-error" role="alert">{error}</p>}<Login onLogin={setSession} /></>;
 }

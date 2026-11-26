@@ -96,7 +96,7 @@ const AI_CHAT_CSS = "#ai-chat-toggle {\n    position: fixed;\n    bottom: 25px;\
 function configFromDataset(ds) {
     const out = {};
     if (!ds) return out;
-    ["backend", "supportBackend", "agent", "domain", "color", "icon", "prompt"].forEach(function (k) {
+    ["backend", "supportBackend", "chatbotId", "agent", "domain", "color", "icon", "prompt"].forEach(function (k) {
         if (ds[k]) out[k] = ds[k];
     });
     if (ds.powered) out.poweredBy = ds.powered;
@@ -144,10 +144,10 @@ function aiChatInit(userConfig) {
         clean(userConfig)
     );
     const BACKEND = cfg.backend || "";
-    const SUPPORT_API = cfg.supportBackend
-        ? new URL(cfg.supportBackend.replace(/\/$/, "") + "/api/chat", location.href).href
-        : "";
+    const SUPPORT_API = cfg.managedApi || "";
     const AGENT = cfg.agent || "Site Assistant";
+    const AGENT_HTML = String(AGENT).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const DOMAIN = cfg.domain || "";
     const COLOR = cfg.color || "#0d6efd";
     const ICON = cfg.icon || "";
@@ -321,8 +321,8 @@ ${PROMPT}`,
     badge.id = 'ai-chat-badge';
     badge.type = 'button';
     badge.setAttribute('aria-label', `Open chat - ${AGENT} is here to help`);
-    const badgeIcon = ICON ? `<img src="${ICON}" alt="${AGENT}" style="width: 18px; height: 18px;">` : '🤖';
-    badge.innerHTML = `${badgeIcon} <span>${AGENT} is here to help</span>`;
+    const badgeIcon = ICON ? `<img src="${ICON}" alt="${AGENT_HTML}" style="width: 18px; height: 18px;">` : '🤖';
+    badge.innerHTML = `${badgeIcon} <span>${AGENT_HTML} is here to help</span>`;
     badge.style.display = 'block';  // Visible by default, but only shown with .visible
     root.appendChild(badge);
 
@@ -335,7 +335,7 @@ ${PROMPT}`,
         <div style="display: flex; gap: 10px; align-items: center;">
             <span>${notifIcon}</span>
             <div>
-                <strong>${AGENT}</strong>
+                <strong>${AGENT_HTML}</strong>
                 <p id="ai-notif-text"></p>
             </div>
         </div>
@@ -418,14 +418,14 @@ ${PROMPT}`,
     chatContainer.id = "ai-chat-container";
     chatContainer.innerHTML = `
         <div id="ai-chat-header">
-            ${AGENT}
+            ${AGENT_HTML}
             <button id="ai-mode-toggle">🌙</button>
         </div>
         <div id="ai-chat-body"> <div id="ai-agent-profile-card" style="display: flex; flex-direction: column; align-items: center; padding: 24px 0 12px 0;">
             <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--ai-accent-focus); display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
-                ${ICON ? `<img src="${ICON}" alt="${AGENT}" style="width: 52px; height: 52px; border-radius: 50%; object-fit: cover;">` : '<span style="font-size: 38px; line-height: 1;">🤖</span>'}
+                ${ICON ? `<img src="${ICON}" alt="${AGENT_HTML}" style="width: 52px; height: 52px; border-radius: 50%; object-fit: cover;">` : '<span style="font-size: 38px; line-height: 1;">🤖</span>'}
             </div>
-            <div style="font-weight: bold; font-size: 1.1em; margin-bottom: 4px; color: var(--ai-accent);">${AGENT}</div>
+            <div style="font-weight: bold; font-size: 1.1em; margin-bottom: 4px; color: var(--ai-accent);">${AGENT_HTML}</div>
             ${POWERED ? `<div style="font-size: 0.95em; color: #888;">Powered by ${POWERED_URL ? `<a href="${POWERED_URL}" target="_blank" rel="noopener" style="color: var(--ai-accent); font-weight: 600; text-decoration: none;">${POWERED}</a>` : POWERED}</div>` : ''}
         </div></div>
         <div id="ai-chat-footer">
@@ -702,7 +702,7 @@ ${PROMPT}`,
     }
 
     function managedChat() {
-        const cookie = "ai_support_sid";
+        const cookie = "ai_support_sid_" + cfg.chatbotId;
         let session = getCookie(cookie);
         if (!/^[a-f0-9-]{36}$/i.test(session)) session = crypto.randomUUID();
         setCookie(cookie, session, 30);
@@ -737,14 +737,15 @@ ${PROMPT}`,
             if (chat.revision === 0 && revision === -1) {
                 greeting = renderMessage(GREETING, "bot", false);
                 chatBody.appendChild(greeting);
-                if (AUTO_OPEN && !getCookie("ai_support_greeted")) {
+                if (AUTO_OPEN && !getCookie("ai_support_greeted_" + cfg.chatbotId)) {
                     chatContainer.style.display = "flex";
                     updateBadgeVisibility();
                 }
-                setCookie("ai_support_greeted", "1", 30);
+                setCookie("ai_support_greeted_" + cfg.chatbotId, "1", 30);
             }
             revision = chat.revision;
             status.textContent = chat.mode === "human" ? "Live support is connected"
+                : chat.aiEnabled === false ? "Waiting for support"
                 : chat.pending ? "AI assistant is replying…" : "AI assistant";
             if (chat.messages.length > shown) {
                 greeting?.remove();
@@ -815,10 +816,36 @@ function whenReady(fn) {
     }
 }
 
-// Public API: AIChat.init({ agent: "Eric", prompt: "...", ... })
+async function startWidget(config) {
+    const widget = document.getElementById("ai-chat-widget");
+    const options = Object.assign({}, clean(window.AIChatConfig), configFromDataset(SCRIPT_EL?.dataset),
+        configFromDataset(widget?.dataset), clean(config));
+    if (!options.chatbotId) {
+        if (options.supportBackend) {
+            console.warn("Managed chat requires a chatbot ID from the support dashboard.");
+            return;
+        }
+        aiChatInit(config);
+        return;
+    }
+    try {
+        const base = options.supportBackend || new URL(SCRIPT_EL.src).origin;
+        const api = new URL(base.replace(/\/$/, "") + "/api/chat", location.href);
+        api.searchParams.set("bot", options.chatbotId);
+        const settings = new URL(api);
+        settings.searchParams.set("settings", "1");
+        const response = await fetch(settings, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error("Widget settings unavailable.");
+        aiChatInit({ ...options, ...await response.json(), managedApi: api.href });
+    } catch {
+        console.warn("Could not load chatbot settings. Check the chatbot ID and website origin.");
+    }
+}
+
+// Public API: AIChat.init({ chatbotId: "…", supportBackend: "…", ... })
 window.AIChat = {
     init: function (config) {
-        whenReady(function () { aiChatInit(config); });
+        whenReady(function () { startWidget(config); });
     }
 };
 
@@ -826,7 +853,7 @@ window.AIChat = {
 const manual = (SCRIPT_EL && SCRIPT_EL.dataset.auto === "false") ||
     (window.AIChatConfig && window.AIChatConfig.autoInit === false);
 if (!manual) {
-    whenReady(function () { aiChatInit(); });
+    whenReady(function () { startWidget(); });
 }
 
 })();

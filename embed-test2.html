@@ -7,17 +7,12 @@
 </head>
 <body>
     <h1>Live Chat Demo</h1>
-    <p>Send a message as a visitor. Open the <a href="/support" target="_blank" rel="noopener">support inbox</a> to take over the conversation.</p>
+    <p>Open a chatbot's visitor preview from the <a href="/support">support dashboard</a>.</p>
 
     <script src="chatbot.js" data-auto="false"></script>
     <script>
-        AIChat.init({
-            agent: "Eric",
-            supportBackend: location.origin,
-            color: "#7c3aed",
-            poweredBy: "codrammer.com",
-            poweredByUrl: "https://codrammer.com"
-        });
+        const chatbotId = new URLSearchParams(location.search).get("bot");
+        if (chatbotId) AIChat.init({ chatbotId, supportBackend: location.origin });
     </script>
 </body>
 </html>

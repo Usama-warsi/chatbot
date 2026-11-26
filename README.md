@@ -46,11 +46,11 @@ For direct mode, import `Multi-Site-Chatbot.json`, choose the OpenRouter credent
 
 ## Next.js support inbox
 
-1. In your hosted Supabase project, apply [the inbox migration](supabase/migrations/202611250001_support_inbox.sql) and then [the AI context migration](supabase/migrations/202611250002_chat_context.sql) using the SQL Editor or Supabase CLI. Apply only migrations your project has yet to run.
-2. Under **Authentication → Email Templates**, put `{{ .Token }}` in the **Magic Link** email body and remove `{{ .ConfirmationURL }}`. For example, use `<p>Your support sign-in code is <strong>{{ .Token }}</strong>.</p>`. The code enables the email entry and verification flow. Configure custom SMTP to deliver OTPs to staff outside your Supabase organization. [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
-3. Create each staff account under **Authentication → Users** and include its email in the comma-separated `SUPPORT_AGENT_EMAILS` setting. Sign-in uses existing, confirmed Supabase Auth accounts. The inbox and its API check staff access on every protected request.
-4. Import [the managed workflow](Managed-Support-Chatbot.json) in n8n and select the OpenRouter credential. On the Webhook node, set up a Header Auth credential with header name `Authorization` and value `Bearer YOUR_TOKEN`. Publish it and copy the production webhook URL.
-5. Copy `.env.example` to `.env.local`. Set your Supabase project URL, publishable key (or legacy anon key), secret key (or legacy service-role key), staff allowlist, the new n8n production webhook URL, and `N8N_WEBHOOK_TOKEN` (the token without the `Bearer` prefix). Use your public HTTPS URL for `APP_ORIGIN` when deploying.
+1. Apply the files in [`supabase/migrations`](supabase/migrations) in filename order. The database stores chatbot settings, account assignments and conversations. Apply only migrations your project has yet to run.
+2. In Supabase Auth, configure email templates to include `{{ .Token }}` and a link to your Cynn Chat `/support` page. Use the **Magic Link** template for returning users and **Confirm signup** for new users when confirmation is enabled. Configure SMTP for invitation and login email delivery. [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+3. Create the initial admin in **Authentication → Users**. Set the comma-separated `SUPPORT_ADMIN_EMAILS` to the platform administrators only. The dashboard sends a code when an admin invites a user. If your shared Supabase disables new signups, provision the invited email in Auth first. Cynn Chat checks chatbot membership on protected requests.
+4. Import [the managed workflow](Managed-Support-Chatbot.json) in n8n and select the OpenRouter credential. Set up a Header Auth credential with name `Authorization` and value `Bearer YOUR_TOKEN`. Publish the workflow and copy its production webhook URL. Each additional workflow needs its own production webhook path.
+5. Copy `.env.example` to `.env.local`. Set `APP_ORIGIN`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_CHATBOT_JWT`, and `SUPPORT_ADMIN_EMAILS`. In `CHAT_WEBHOOK_ORIGINS`, list trusted n8n HTTPS origins separated by commas. Users can save production `/webhook/` URLs on those origins from the dashboard.
 6. From this directory, use Node.js 20.20 or newer and start the app.
 
 ```powershell
@@ -60,16 +60,21 @@ npm ci
 npm run dev
 ```
 
-Open [the visitor demo](http://localhost:3000/) and send a message. Open [the support inbox](http://localhost:3000/support) and sign in with your email and code. Select the conversation and click **Join conversation**. New visitor messages go to the inbox and your replies appear in the widget within about two seconds. **Return to AI** enables n8n for new messages. The database discards replies from AI requests that lost ownership during handoff.
+Open [the dashboard](http://localhost:3000/support), sign in as an admin, and create a chatbot. Under **Settings**, choose the widget name, color, greeting, website origins, and AI instructions. Add one or more n8n production webhooks and choose which one is active. Paste the token without a `Bearer` prefix. Use **Team access** to email an invitation code. Invitees enter their email on the sign-in screen and click **I already have a code**. Their dashboard shows only chatbots assigned to them.
 
-For an external website, serve the widget from the Next.js app and add the embedding site's exact origin to `CHAT_ORIGINS` (comma-separated for multiple sites).
+Open the visitor preview from Settings. Send a message, open **Inbox**, select the conversation, and click **Join conversation**. Replies appear in the widget within about two seconds. **Return to AI** resumes the selected webhook. AI replies that finish after a human takes over are discarded. Admins can view pre-migration history under **Legacy conversations**.
+
+### Chatbot database token
+
+On your Supabase host, sign a JWT with the signing key trusted by PostgREST. For a self-hosted legacy HS256 setup, use the existing `JWT_SECRET` and claims such as `{"role":"chatbot_api","aud":"authenticated","exp":<Unix expiry in seconds>}`. Store the signed token in the Next.js server's `SUPABASE_CHATBOT_JWT` and replace it before expiry. Keep the signing secret on the Supabase host. The Next.js app sends the project's publishable key in `apikey` and the scoped token in `Authorization`. Staff sessions are handled separately by Supabase Auth. [Supabase JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys)
+
+For an external website, add its exact origin in the chatbot's **Settings** and copy that chatbot's embed code.
 
 ```html
 <script src="https://chat.example.com/chatbot.js"
-        data-support-backend="https://chat.example.com"
-        data-agent="Eric"></script>
+        data-chatbot-id="YOUR_CHATBOT_ID"></script>
 ```
 
-In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up to 16 prior visitor, AI and support-agent messages as `history` alongside the latest message. This gives AI the agent's prior replies when it resumes a chat. The managed workflow returns a JSON object with a string `output`. Set AI instructions and the optional site-data endpoint with `CHAT_PROMPT` and `CHAT_SITE_DATA_URL`. These settings apply to all managed sites. Embeds configured with only `backend` use the original direct-to-n8n integration.
+In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up to 16 prior visitor, AI and support-agent messages as `history` alongside the latest message and the selected chatbot's instructions. The managed workflow returns a JSON object with a string `output`. Embeds configured with only `backend` use the original direct-to-n8n integration.
 
 Run `npm run build` and `npm start` for production, or deploy to a Next.js host that supports Route Handlers and `after()`. Allow a function duration of at least 120 seconds for `/api/chat`. The widget allows one pending AI request per conversation. Human-mode messages can be sent independently. Supabase retains transcripts and handoff state across restarts. A server restart can interrupt an AI request. Its pending state expires after roughly two minutes.

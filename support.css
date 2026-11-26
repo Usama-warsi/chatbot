@@ -35,7 +35,7 @@ aside, .thread {
     padding: 1rem;
 }
 label { display: block; font-weight: 650; margin-bottom: .5rem; }
-select, textarea, .login-card input {
+select, textarea, input:not([type="checkbox"]):not([type="color"]) {
     width: 100%;
     padding: .6rem;
     border: 1px solid #a4b2c5;
@@ -93,12 +93,28 @@ button:disabled { opacity: .55; cursor: default; }
 .login-card p { margin-top: .65rem; overflow-wrap: anywhere; }
 .login-card form { margin-top: 1.5rem; }
 .login-card .primary { width: 100%; margin-top: .85rem; }
+.login-card .existing-code { width: 100%; margin-top: .5rem; }
 .login-options { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: space-between; margin-top: 1rem; }
 .secondary { background: #e8f1f5; color: #153d50; }
 .subtle-link { color: #155a70; font-size: .9rem; }
 .form-notice { color: #495975; }
 .startup-error, .form-error { color: #a02b2b; }
 .startup-error { margin: 1rem; text-align: center; }
+.workspace-bar, .bot-settings { max-width: 78rem; margin: 1rem auto; }
+.workspace-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; padding: 0 1rem; }
+.workspace-bar nav, .create-bot { display: flex; align-items: end; gap: .5rem; flex-wrap: wrap; }
+.workspace-bar button[aria-pressed="false"] { background: #e8f1f5; color: #153d50; }
+.create-bot label { flex-basis: 100%; margin: 0; }
+.create-bot input { width: min(14rem, 100%) !important; }
+.bot-settings { width: min(52rem, calc(100% - 2rem)); }
+.bot-settings fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.bot-settings label { margin-top: .8rem; }
+.bot-settings button, .bot-settings .form-notice, .bot-settings .form-error { margin-top: .75rem; }
+.bot-settings .hook { padding: .75rem; margin: .75rem 0; border: 1px solid #dce3ec; border-radius: .5rem; }
+.bot-settings .inline-field { display: flex; gap: .4rem; align-items: center; font-weight: 400; }
+.member-settings { border-top: 1px solid #dce3ec; margin-top: 1rem; }
+.member-row { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.bot-settings a { display: inline-block; color: #155a70; margin-top: .75rem; }
 @media (max-width: 640px) {
     main { grid-template-columns: 1fr; }
     #conversations { max-height: 24vh; }
