@@ -1,6 +1,7 @@
 support.env
 support-data/
 node_modules/
+.npm-cache/
 .next/
 .env*
 !.env.example

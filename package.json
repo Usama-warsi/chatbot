@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/free-port.mjs 3004 && next dev -p 3004",
     "build": "next build",
-    "start": "next start"
+    "start": "node scripts/free-port.mjs 3004 && next start -p 3004 -H 127.0.0.1",
+    "prod": "npm ci --cache .npm-cache --no-audit --no-fund --loglevel=error && npm run build && npm start"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.0",

@@ -60,7 +60,7 @@ npm ci
 npm run dev
 ```
 
-Open [the dashboard](http://localhost:3000/support), sign in as an admin, and create a chatbot. Under **Settings**, choose the widget name, color, greeting, website origins, and AI instructions. Add one or more n8n production webhooks and choose which one is active. Paste the token without a `Bearer` prefix. Use **Team access** to email an invitation code. Invitees enter their email on the sign-in screen and click **I already have a code**. Their dashboard shows only chatbots assigned to them.
+Open [the dashboard](http://localhost:3004/support), sign in as an admin, and create a chatbot. If the same checkout also has a production `APP_ORIGIN`, set `APP_ORIGIN=http://localhost:3004` in `.env.development.local` for local development. Under **Settings**, choose the widget name, color, greeting, website origins, and AI instructions. Add one or more n8n production webhooks and choose which one is active. Paste the token without a `Bearer` prefix. Use **Team access** to email an invitation code. Invitees enter their email on the sign-in screen and click **I already have a code**. Their dashboard shows only chatbots assigned to them.
 
 Open the visitor preview from Settings. Send a message, open **Inbox**, select the conversation, and click **Join conversation**. Replies appear in the widget within about two seconds. **Return to AI** resumes the selected webhook. AI replies that finish after a human takes over are discarded. Admins can view pre-migration history under **Legacy conversations**.
 
@@ -77,4 +77,6 @@ For an external website, add its exact origin in the chatbot's **Settings** and 
 
 In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up to 16 prior visitor, AI and support-agent messages as `history` alongside the latest message and the selected chatbot's instructions. The managed workflow returns a JSON object with a string `output`. Embeds configured with only `backend` use the original direct-to-n8n integration.
 
-Run `npm run build` and `npm start` for production, or deploy to a Next.js host that supports Route Handlers and `after()`. Allow a function duration of at least 120 seconds for `/api/chat`. The widget allows one pending AI request per conversation. Human-mode messages can be sent independently. Supabase retains transcripts and handoff state across restarts. A server restart can interrupt an AI request. Its pending state expires after roughly two minutes.
+On a VPS, run `npm run prod` to install locked dependencies, build, and start the app. If dependencies are installed, use `npm run build` followed by `npm start`. Point your reverse proxy at `127.0.0.1:3004`. Both development and production startup stop existing TCP listeners on port 3004, so reserve that port for Cynn Chat.
+
+On a Next.js host, use Route Handlers and `after()` support and allow a function duration of at least 120 seconds for `/api/chat`. The widget allows one pending AI request per conversation. Human-mode messages can be sent independently. Supabase retains transcripts and handoff state across restarts. A server restart can interrupt an AI request. Its pending state expires after roughly two minutes.
