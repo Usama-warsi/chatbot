@@ -18,7 +18,7 @@ async function scope(request, user) {
 async function findConversation(id, bots) {
     if (!id || !uuid.test(id)) fail(404, "Conversation not found.");
     const { data, error } = await database().from("support_conversations")
-        .select("id,bot_id,visitor_key,status,assignee_email,tags,rating,created_at,revision")
+        .select("id,bot_id,visitor_key,mode,status,assignee_email,tags,rating,created_at,revision")
         .eq("id", id).maybeSingle();
     if (error) throw error;
     if (!data || !bots.includes(data.bot_id)) fail(404, "Conversation not found.");
@@ -178,8 +178,15 @@ export async function POST(request, { params }) {
                 if (!Number.isSafeInteger(body.revision) || body.revision < 0) fail(400, "Invalid conversation revision.");
                 fields.content = String(body.revision);
             }
+            // Replying takes the chat over from the AI (and reopens it if closed), so agents never wait on a join.
+            if (action === "reply") {
+                if (conversation.status === "closed") await chatAction("reopen", { conversation_id: id, staff_email: user.email });
+                if (conversation.mode !== "human") await chatAction("join", { conversation_id: id, staff_email: user.email });
+            }
             await chatAction(action, { conversation_id: id, staff_email: user.email, ...fields });
-            if (action === "join" && !conversation.assignee_email) await updateConversation(conversation, { assignee_email: user.email });
+            if (["join", "reply"].includes(action) && !conversation.assignee_email) {
+                await updateConversation(conversation, { assignee_email: user.email });
+            }
         }
         if (action === "typing") {
             await broadcast([{ topic: conversationTopic(conversation.visitor_key), event: "update", payload: {} }]);

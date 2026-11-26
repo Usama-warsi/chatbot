@@ -77,7 +77,7 @@ function Composer({ current, busy, canned, act, onDraft }) {
     const [mode, setMode] = useState("reply");
     const retry = useRef(null);
     const live = current.mode === "human" && current.status === "open";
-    const target = mode === "note" || !live ? "note" : "reply";
+    const target = mode === "note" ? "note" : "reply";
     const suggestions = text.startsWith("/") ? canned.filter(item => item.shortcut.startsWith(text.slice(1).toLowerCase())).slice(0, 6) : [];
 
     async function submit() {
@@ -92,9 +92,10 @@ function Composer({ current, busy, canned, act, onDraft }) {
 
     return <form className={"composer " + target} onSubmit={event => { event.preventDefault(); submit(); }}>
         <div className="composer-tabs">
-            <button type="button" aria-pressed={target === "reply"} disabled={!live} onClick={() => setMode("reply")}>Reply</button>
+            <button type="button" aria-pressed={target === "reply"} onClick={() => setMode("reply")}>Reply</button>
             <button type="button" aria-pressed={target === "note"} onClick={() => setMode("note")}>Internal note</button>
-            {!live && current.status === "open" && <span className="hint">Join the conversation to reply to the visitor.</span>}
+            {!live && target === "reply" && <span className="hint">{current.status === "closed"
+                ? "Sending reopens this chat." : "Sending takes over from the AI assistant."}</span>}
         </div>
         {suggestions.length > 0 && <ul className="canned-suggestions" role="listbox">
             {suggestions.map(item => <li key={item.id}><button type="button" onClick={() => setText(item.body)}>
