@@ -60,15 +60,15 @@ npm ci
 npm run dev
 ```
 
-Open [the dashboard](http://localhost:3004/support), sign in as an admin, and create a chatbot. If the same checkout also has a production `APP_ORIGIN`, set `APP_ORIGIN=http://localhost:3004` in `.env.development.local` for local development. Under **Settings**, choose the widget name, color, greeting, website origins, and AI instructions. Add one or more n8n production webhooks and choose which one is active. Paste the token without a `Bearer` prefix. Use **Team access** to email an invitation code. Invitees enter their email on the sign-in screen and click **I already have a code**. Their dashboard shows only chatbots assigned to them.
+Open [the dashboard](http://localhost:3004/support), sign in as an admin, and create a chatbot. If the same checkout also has a production `APP_ORIGIN`, set `APP_ORIGIN=http://localhost:3004` in `.env.development.local` for local development. Use **Widget** for the name, color, greeting, and website origins. In **AI & webhooks**, enter AI instructions, add n8n production webhooks, and choose which one is active. Paste the token without a `Bearer` prefix. Use **Team access** to email an invitation code. Invitees enter their email on the sign-in screen and click **I already have a code**. Their dashboard shows only chatbots assigned to them.
 
-Open the visitor preview from Settings. Send a message, open **Inbox**, select the conversation, and click **Join conversation**. Replies appear in the widget within about two seconds. **Return to AI** resumes the selected webhook. AI replies that finish after a human takes over are discarded. Admins can view pre-migration history under **Legacy conversations**.
+Open **Visitor preview** from the dashboard header. Send a message, open **Inbox**, select the conversation, and click **Join conversation**. Replies appear in the widget within about two seconds. **Return to AI** resumes the selected webhook. AI replies that finish after a human takes over are discarded. Admins can view pre-migration history under **Legacy conversations**.
 
 ### Chatbot database token
 
 On your Supabase host, sign a JWT with the signing key trusted by PostgREST. For a self-hosted legacy HS256 setup, use the existing `JWT_SECRET` and claims such as `{"role":"chatbot_api","aud":"authenticated","exp":<Unix expiry in seconds>}`. Store the signed token in the Next.js server's `SUPABASE_CHATBOT_JWT` and replace it before expiry. Keep the signing secret on the Supabase host. The Next.js app sends the project's publishable key in `apikey` and the scoped token in `Authorization`. Staff sessions are handled separately by Supabase Auth. [Supabase JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys)
 
-For an external website, add its exact origin in the chatbot's **Settings** and copy that chatbot's embed code.
+For an external website, add its exact origin under **Widget** and use **Copy code** to get that chatbot's embed script.
 
 ```html
 <script src="https://chat.example.com/chatbot.js"

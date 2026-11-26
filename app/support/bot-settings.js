@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export default function BotSettings({ id, admin, api, onSaved }) {
+export default function BotSettings({ id, section, admin, api, onSaved }) {
     const [bot, setBot] = useState(null);
     const [origins, setOrigins] = useState("");
     const [email, setEmail] = useState("");
@@ -38,8 +38,7 @@ export default function BotSettings({ id, admin, api, onSaved }) {
 
     if (!bot) return <section className="thread bot-settings"><p role="status">{error || "Loading chatbot settings…"}</p></section>;
     return <section className="thread bot-settings">
-        <h2>Widget and AI settings</h2>
-        <form onSubmit={event => {
+        {section !== "team" && <form onSubmit={event => {
             event.preventDefault();
             run(async () => {
                 const updated = await api(path, { ...bot, origins: origins.split(/\r?\n/).map(line => line.trim()).filter(Boolean) });
@@ -49,6 +48,8 @@ export default function BotSettings({ id, admin, api, onSaved }) {
             });
         }}>
             <fieldset disabled={busy}>
+                {section === "widget" && <>
+                <h2>Appearance</h2>
                 <label htmlFor="bot-name">Chatbot name</label>
                 <input id="bot-name" value={bot.name} maxLength={80} required onChange={event => update({ name: event.target.value })} />
                 <label htmlFor="bot-color">Widget color</label>
@@ -57,9 +58,18 @@ export default function BotSettings({ id, admin, api, onSaved }) {
                 <textarea id="bot-greeting" value={bot.greeting} maxLength={500} required onChange={event => update({ greeting: event.target.value })} />
                 <label htmlFor="bot-origins">Website origins, one per line</label>
                 <textarea id="bot-origins" value={origins} placeholder="https://example.com" onChange={event => setOrigins(event.target.value)} />
+                </>}
+                {section === "ai" && <>
+                <h2>AI configuration</h2>
                 <label htmlFor="bot-prompt">AI instructions</label>
                 <textarea id="bot-prompt" rows={4} value={bot.prompt} maxLength={4000} onChange={event => update({ prompt: event.target.value })} />
-                <h3>n8n webhooks</h3>
+                <div className="settings-heading">
+                    <h3>n8n webhooks</h3>
+                    <button type="button" className="secondary" disabled={bot.webhooks.length >= 10} onClick={() => {
+                        const id = crypto.randomUUID();
+                        update({ webhooks: [...bot.webhooks, { id, name: "", url: "" }], active_webhook: bot.active_webhook || id });
+                    }}>Add webhook</button>
+                </div>
                 {bot.webhooks.map(hook => <fieldset key={hook.id} className="hook">
                     <label htmlFor={hook.id + "-name"}>Webhook name</label>
                     <input id={hook.id + "-name"} value={hook.name} maxLength={80} required onChange={event => changeWebhook(hook.id, { name: event.target.value })} />
@@ -76,24 +86,27 @@ export default function BotSettings({ id, admin, api, onSaved }) {
                         active_webhook: bot.active_webhook === hook.id ? null : bot.active_webhook
                     })}>Remove webhook</button>
                 </fieldset>)}
-                <button type="button" className="secondary" disabled={bot.webhooks.length >= 10} onClick={() => {
-                    const id = crypto.randomUUID();
-                    update({ webhooks: [...bot.webhooks, { id, name: "", url: "" }], active_webhook: bot.active_webhook || id });
-                }}>Add webhook</button>
                 <label htmlFor="active-hook">Active webhook</label>
                 <select id="active-hook" value={bot.active_webhook || ""} onChange={event => update({ active_webhook: event.target.value || null })}>
                     <option value="">AI disabled</option>
                     {bot.webhooks.map(hook => <option key={hook.id} value={hook.id}>{hook.name || "New webhook"}</option>)}
                 </select>
-                <button type="submit">Save settings</button>
+                </>}
+                <div className="settings-footer"><button type="submit">Save settings</button></div>
             </fieldset>
-        </form>
-        <h3>Embed on your website</h3>
-        <label htmlFor="embed-code">Embed code</label>
-        <textarea id="embed-code" readOnly rows={3} value={script} onFocus={event => event.target.select()} />
-        <a href={`/?bot=${id}`} target="_blank" rel="noopener">Open visitor preview</a>
-        {admin && <div className="member-settings">
-            <h3>Team access</h3>
+        </form>}
+        {section === "widget" && <div className="embed-settings">
+            <div className="settings-heading">
+                <h2>Website embed</h2>
+                <button type="button" className="secondary" onClick={() => run(async () => {
+                    await navigator.clipboard.writeText(script);
+                    setNotice("Embed code copied.");
+                })}>Copy code</button>
+            </div>
+            <textarea id="embed-code" aria-label="Embed code" readOnly rows={3} value={script} onFocus={event => event.target.select()} />
+        </div>}
+        {section === "team" && admin && <div className="member-settings">
+            <h2>Invite a teammate</h2>
             <form className="invite-form" onSubmit={event => {
                 event.preventDefault();
                 run(async () => {
@@ -104,9 +117,13 @@ export default function BotSettings({ id, admin, api, onSaved }) {
                 });
             }}>
                 <label htmlFor="invite-email">Invite email</label>
-                <input id="invite-email" type="email" required value={email} onChange={event => setEmail(event.target.value)} />
-                <button type="submit" disabled={busy}>Send invitation</button>
+                <div>
+                    <input id="invite-email" type="email" required value={email} onChange={event => setEmail(event.target.value)} />
+                    <button type="submit" disabled={busy}>Send invitation</button>
+                </div>
             </form>
+            <h3>Members</h3>
+            {!bot.members?.length && <p className="empty-list">No teammates invited yet.</p>}
             {(bot.members || []).map(member => <div className="member-row" key={member}>
                 <span>{member}</span><button type="button" disabled={busy} className="secondary" onClick={() => run(async () => {
                     await api(path + "/revoke", { email: member });

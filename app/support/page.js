@@ -1,10 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Image from "next/image";
 import BotSettings from "./bot-settings";
 
 const roles = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Chat status" };
+const screens = { inbox: "Inbox", widget: "Widget", ai: "AI & webhooks", team: "Team access" };
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+
+function BrandLogo() {
+    return <Image className="brand-logo" src="/brand/logo-dark.png" alt="Cynn Studios" width={152} height={56} />;
+}
 
 async function api(path, data) {
     const response = await fetch(path, {
@@ -59,6 +65,7 @@ function Login({ onLogin }) {
     }
 
     return <section className="login-card" aria-labelledby="login-title">
+        <BrandLogo />
         <a className="subtle-link" href="/">Open visitor demo</a>
         <h1 id="login-title">{sent ? "Enter your code" : "Sign in to Support"}</h1>
         <p>{sent ? email : "Use your work email to receive a one-time sign-in code."}</p>
@@ -177,10 +184,13 @@ function Inbox({ bot, onLogout }) {
     }
 
     const visible = conversations.filter(chat => filter === "all" || chat.mode === filter);
-    return <main>
-            <aside aria-label="Conversations">
-                <div className="thread-header"><label htmlFor="filter">Conversations</label><small role="status">{status}</small></div>
-                <select id="filter" value={filter} onChange={event => setFilter(event.target.value)}>
+    return <section className="inbox-layout" aria-label="Inbox">
+            <aside className="conversation-list" aria-label="Conversations">
+                <div className="conversation-heading">
+                    <h2>Conversations</h2>
+                    <small className="connection-status" role="status">{status}</small>
+                </div>
+                <select id="filter" aria-label="Filter conversations" value={filter} onChange={event => setFilter(event.target.value)}>
                     <option value="all">All conversations</option>
                     <option value="ai">AI assistant</option>
                     <option value="human">Live support</option>
@@ -191,17 +201,23 @@ function Inbox({ bot, onLogout }) {
                             if (selected === chat.id) return;
                             setSelected(chat.id); setText(""); setError(""); retry.current = null;
                         }}>
-                            {chat.site} · {chat.id.slice(0, 8)}
-                            <small>{chat.mode === "human" ? "Live support" : "AI"} · {chat.preview}</small>
+                            <span className="conversation-row">
+                                <strong>{chat.site}</strong>
+                                <span className={"mode-pill " + chat.mode}>{chat.mode === "human" ? "Live" : "AI"}</span>
+                            </span>
+                            <small>{chat.preview}</small>
                         </button>
                     </li>)}
-                    {!visible.length && <li>No conversations to show.</li>}
+                    {!visible.length && <li className="empty-list">No conversations to show.</li>}
                 </ul>
             </aside>
-            <section className="thread" aria-label="Selected conversation">
-                {!current && <p>{selected ? "Loading conversation…" : "Select a conversation to read its messages or join the chat."}</p>}
+            <section className="thread inbox-thread" aria-label="Selected conversation">
+                {!current && <div className="inbox-empty">
+                    <h2>{selected ? "Loading conversation…" : "Select a conversation"}</h2>
+                    {!selected && <p>Open a conversation to read messages or join the chat.</p>}
+                </div>}
                 {current && <>
-                    <header className="thread-header">
+                    <header className="thread-header conversation-top">
                         <div>
                             <h2>{current.site} · {current.id.slice(0, 8)}</h2>
                             <p id="mode">{current.mode === "human" ? `Live support · ${current.agentEmail || "Agent joined"}` : "AI assistant"}</p>
@@ -216,7 +232,7 @@ function Inbox({ bot, onLogout }) {
                             <p>{message.text}</p>
                         </article>)}
                     </div>
-                    {current.mode === "human" && <form onSubmit={event => { event.preventDefault(); act("reply"); }}>
+                    {current.mode === "human" && <form className="composer" onSubmit={event => { event.preventDefault(); act("reply"); }}>
                         <label htmlFor="reply">Reply</label>
                         <textarea id="reply" rows="2" maxLength={4000} value={text} disabled={busy}
                             onChange={event => setText(event.target.value)} required />
@@ -225,7 +241,7 @@ function Inbox({ bot, onLogout }) {
                 </>}
                 {error && <p id="action-error" role="alert">{error}</p>}
             </section>
-    </main>;
+    </section>;
 }
 
 function Dashboard({ session, onLogout }) {
@@ -235,6 +251,7 @@ function Dashboard({ session, onLogout }) {
     const [name, setName] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [creating, setCreating] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -257,16 +274,22 @@ function Dashboard({ session, onLogout }) {
         finally { setBusy(false); }
     }
 
-    return <>
-        <header className="masthead">
-            <h1>Cynn Chat</h1>
-            <div className="account"><span>{session.email}</span><button type="button" disabled={busy} onClick={() => action(async () => {
-                await api("/api/auth", { action: "logout" });
-                onLogout();
-            })}>Sign out</button></div>
-        </header>
-        <section className="workspace-bar">
-            {bots && <div>
+    const botName = bots?.find(bot => bot.id === selected)?.name;
+    const sections = selected === "legacy" ? ["inbox"] : ["inbox", "widget", "ai", ...(session.admin ? ["team"] : [])];
+
+    function createBot(event) {
+        event.preventDefault();
+        action(async () => {
+            const bot = await api("/api/bots", { name });
+            setBots(items => [...(items || []).filter(item => item.id !== bot.id), bot]);
+            setSelected(bot.id); setTab("widget"); setName(""); setCreating(false);
+        });
+    }
+
+    return <div className="dashboard">
+        <aside className="dashboard-nav">
+            <BrandLogo />
+            {bots && <div className="bot-switcher">
                 <label htmlFor="workspace-bot">Chatbot</label>
                 <select id="workspace-bot" value={selected} onChange={event => {
                     setSelected(event.target.value);
@@ -277,31 +300,45 @@ function Dashboard({ session, onLogout }) {
                     {session.admin && <option value="legacy">Legacy conversations</option>}
                 </select>
             </div>}
-            {session.admin && <form className="create-bot" onSubmit={event => {
-                event.preventDefault();
-                action(async () => {
-                    const bot = await api("/api/bots", { name });
-                    setBots(items => [...(items || []).filter(item => item.id !== bot.id), bot]);
-                    setSelected(bot.id); setTab("settings"); setName("");
-                });
-            }}>
-                <label htmlFor="new-bot">New chatbot</label>
-                <input id="new-bot" value={name} maxLength={80} required onChange={event => setName(event.target.value)} />
-                <button type="submit" disabled={busy || !bots}>Create chatbot</button>
-            </form>}
             {selected && <nav aria-label="Chatbot dashboard">
-                <button type="button" aria-pressed={tab === "inbox"} onClick={() => setTab("inbox")}>Inbox</button>
-                {selected !== "legacy" && <button type="button" aria-pressed={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>}
+                {sections.map(section => <button key={section} type="button" aria-current={tab === section ? "page" : undefined}
+                    onClick={() => setTab(section)}>{screens[section]}</button>)}
             </nav>}
-            {!selected && bots && <p>{session.admin ? "Create a chatbot to set up its widget and invite your team." : "You have no assigned chatbots."}</p>}
+            <div className="dashboard-account"><span title={session.email}>{session.email}</span><button type="button" disabled={busy} onClick={() => action(async () => {
+                await api("/api/auth", { action: "logout" });
+                onLogout();
+            })}>Sign out</button></div>
+        </aside>
+        <main className="dashboard-main">
+            <header className="dashboard-top">
+                <div><p>{botName || (selected === "legacy" ? "Legacy conversations" : "Workspace")}</p>
+                    <h1>{selected ? screens[tab] : "Chatbots"}</h1></div>
+                <div className="dashboard-actions">
+                    {botName && <a className="button-link secondary" href={`/?bot=${selected}`} target="_blank" rel="noopener">Visitor preview ↗</a>}
+                    {session.admin && <button type="button" disabled={busy || !bots} onClick={() => {
+                        setError(""); setCreating(value => !value);
+                    }}>Create chatbot</button>}
+                </div>
+            </header>
+            {creating && <form className="create-bot" onSubmit={createBot}>
+                <label htmlFor="new-bot">Chatbot name</label>
+                <div>
+                    <input id="new-bot" autoFocus value={name} maxLength={80} required onChange={event => setName(event.target.value)} />
+                    <button type="submit" disabled={busy}>Create</button>
+                    <button type="button" className="secondary" disabled={busy} onClick={() => setCreating(false)}>Cancel</button>
+                </div>
+            </form>}
             {error && <p className="form-error" role="alert">{error}</p>}
-        </section>
-        {selected && (tab === "inbox"
-            ? <Inbox key={selected} bot={selected} onLogout={onLogout} />
-            : <BotSettings key={selected} id={selected} admin={session.admin} api={api} onSaved={bot => {
-                setBots(items => items.map(item => item.id === bot.id ? { id: bot.id, name: bot.name } : item));
-            }} />)}
-    </>;
+            {!selected && !error && <div className="thread workspace-empty" role="status">
+                {bots ? (session.admin ? "Create a chatbot to get started." : "You have no assigned chatbots.") : "Loading chatbots…"}
+            </div>}
+            {selected && (tab === "inbox"
+                ? <Inbox key={selected} bot={selected} onLogout={onLogout} />
+                : <BotSettings key={selected} id={selected} section={tab} admin={session.admin} api={api} onSaved={bot => {
+                    setBots(items => items.map(item => item.id === bot.id ? { id: bot.id, name: bot.name } : item));
+                }} />)}
+        </main>
+    </div>;
 }
 
 export default function Support() {
