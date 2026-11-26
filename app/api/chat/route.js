@@ -1,6 +1,10 @@
 import { after } from "next/server";
 import { readBot, webhookURL } from "../../../lib/bots";
-import { chatAction, chatResult, database, errorResponse, fail, json, messageFields, originOf, readJson, uuid, visitorKey } from "../../../lib/server";
+import {
+    broadcast, chatAction, chatResult, companyTopic, conversationTopic, database, errorResponse, fail, json,
+    messageFields, originOf, readJson, uuid, visitorKey
+} from "../../../lib/server";
+import { recordVisitor } from "../../../lib/visitors";
 
 export const maxDuration = 120;
 
@@ -11,7 +15,14 @@ function cors(request, bot) {
     return { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
 }
 
-async function reply(conversation, fields, site, bot) {
+function announce(bot, key, conversation, kind) {
+    return broadcast([
+        { topic: companyTopic(bot.company.realtime_key), event: "conversation", payload: { id: conversation, bot: bot.id, kind } },
+        { topic: conversationTopic(key), event: "update", payload: {} }
+    ]);
+}
+
+async function reply(conversation, fields, site, bot, key) {
     const args = { conversation_id: conversation, message_id: fields.message_id };
     let output;
     try {
@@ -41,9 +52,11 @@ async function reply(conversation, fields, site, bot) {
     } catch (error) {
         console.error("AI reply failed:", error.code || error.message);
         await chatAction("ai_error", { ...args, content: "The AI couldn't reply. Please try again or wait for support." });
+        await announce(bot, key, conversation, "ai");
         return;
     }
     await chatAction("ai_reply", { ...args, content: output.slice(0, 16000) });
+    await announce(bot, key, conversation, "ai");
 }
 
 export async function OPTIONS(request) {
@@ -51,11 +64,20 @@ export async function OPTIONS(request) {
         const bot = await readBot(new URL(request.url).searchParams.get("bot"));
         return new Response(null, { status: 204, headers: {
             ...cors(request, bot), "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type, X-Chat-Session"
+            "Access-Control-Allow-Headers": "Content-Type, X-Chat-Session, X-Chat-Meta"
         } });
     } catch (error) {
         return errorResponse(error);
     }
+}
+
+async function rate(bot, key, body) {
+    if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) fail(400, "Choose a rating from 1 to 5.");
+    const { data, error } = await database().from("support_conversations").update({ rating: body.rating })
+        .eq("visitor_key", key).eq("bot_id", bot.id).eq("status", "closed").select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) fail(409, "You can rate the chat after it is closed.");
+    await announce(bot, key, data.id, "rating");
 }
 
 async function handle(request) {
@@ -64,23 +86,38 @@ async function handle(request) {
         const params = new URL(request.url).searchParams;
         const bot = await readBot(params.get("bot"));
         headers = cors(request, bot);
+        if (bot.company.status !== "active") fail(404, "Chat is unavailable.");
         if (request.method === "GET" && params.get("settings") === "1") {
-            return json({ agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar }, 200, headers);
+            return json({
+                agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar,
+                realtime: { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_PUBLISHABLE_KEY }
+            }, 200, headers);
         }
         const token = request.headers.get("x-chat-session");
         if (!token || !uuid.test(token)) fail(400, "Invalid visitor session.");
-        const key = { bot_id: bot.id, visitor_key: visitorKey(bot.id + ":" + token.toLowerCase()) };
+        const key = visitorKey(bot.id + ":" + token.toLowerCase());
         const get = request.method === "GET";
+        after(() => recordVisitor(request, bot, key));
+        const body = get ? {} : await readJson(request);
+        if (!get && body.rating !== undefined) await rate(bot, key, body);
+        const fields = get || body.rating !== undefined ? {} : messageFields(body);
         const aiEnabled = Boolean(bot.active_webhook);
-        const fields = get ? {} : messageFields(await readJson(request));
         const site = new URL(request.headers.get("origin") || originOf(request)).host;
+        const action = fields.message_id ? "visitor" : "read_visitor";
         const { data, error } = await database().rpc("support_bot_visitor", {
-            ...key, ...fields, site_name: site, action: get ? "read_visitor" : "visitor", use_ai: aiEnabled
+            bot_id: bot.id, visitor_key: key, ...fields, site_name: site, action, use_ai: aiEnabled
         });
         if (error) throw error;
         const { dispatchId, dispatchSite, ...snapshot } = chatResult(data);
-        if (dispatchId) after(() => reply(dispatchId, fields, dispatchSite, bot));
-        return json({ ...snapshot, aiEnabled }, get ? 200 : 202, headers);
+        if (action === "visitor") {
+            after(async () => {
+                const { data: row } = await database().from("support_conversations").select("id")
+                    .eq("visitor_key", key).maybeSingle();
+                if (row) await announce(bot, key, row.id, snapshot.revision === 1 ? "new" : "message");
+            });
+        }
+        if (dispatchId) after(() => reply(dispatchId, fields, dispatchSite, bot, key));
+        return json({ ...snapshot, aiEnabled, channel: conversationTopic(key) }, get ? 200 : 202, headers);
     } catch (error) {
         return errorResponse(error, headers);
     }

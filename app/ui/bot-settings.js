@@ -1,45 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Headshot } from "./headshot";
 
-async function cropHeadshot(file) {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
-        throw new Error("Choose a JPEG, PNG or WebP image under 8 MB.");
-    }
-    const image = await createImageBitmap(file);
-    try {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 144;
-        const side = Math.min(image.width, image.height);
-        canvas.getContext("2d").drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 144, 144);
-        const avatar = canvas.toDataURL("image/webp", .82);
-        if (avatar.length > 32000) throw new Error("This image is too detailed. Choose another headshot.");
-        return avatar;
-    } finally {
-        image.close();
-    }
-}
-
-function Headshot({ id, label, avatar, name, disabled, onChange, run }) {
-    return <div className="headshot-field">
-        <label htmlFor={id}>{label}</label>
-        <div>
-            {avatar ? <img src={avatar} alt="" width={48} height={48} />
-                : <span aria-hidden="true">{name?.slice(0, 1).toUpperCase() || "?"}</span>}
-            <input id={id} type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={event => {
-                const file = event.target.files[0];
-                event.target.value = "";
-                if (file) run(async () => onChange(await cropHeadshot(file)));
-            }} />
-            {avatar && <button type="button" className="secondary" disabled={disabled} onClick={() => onChange("")}>Remove</button>}
-        </div>
-    </div>;
-}
-
-export default function BotSettings({ id, section, admin, api, onSaved }) {
+export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [bot, setBot] = useState(null);
     const [origins, setOrigins] = useState("");
-    const [email, setEmail] = useState("");
+    const [confirm, setConfirm] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
@@ -140,50 +107,21 @@ export default function BotSettings({ id, section, admin, api, onSaved }) {
                 })}>Copy code</button>
             </div>
             <textarea id="embed-code" aria-label="Embed code" readOnly rows={3} value={script} onFocus={event => event.target.select()} />
+            <p className="hint">Paste this before the closing <code>&lt;/body&gt;</code> tag, then add the website origin above.</p>
         </div>}
-        {section === "profile" && <form onSubmit={event => {
+        {section === "delete" && <form className="danger-zone" onSubmit={event => {
             event.preventDefault();
             run(async () => {
-                const profile = await api(path + "/profile", bot.profile);
-                update({ profile });
-                setNotice("Agent profile saved.");
+                await api(path + "/delete", { confirm });
+                onDeleted();
             });
         }}>
-            <h2>Agent profile</h2>
-            <label htmlFor="agent-name">Display name</label>
-            <input id="agent-name" value={bot.profile?.name || ""} maxLength={80} required disabled={busy}
-                onChange={event => update({ profile: { ...bot.profile, name: event.target.value } })} />
-            <Headshot id="agent-headshot" label="Your headshot" avatar={bot.profile?.avatar} name={bot.profile?.name}
-                disabled={busy} run={run} onChange={avatar => update({ profile: { ...bot.profile, avatar } })} />
-            <div className="settings-footer"><button type="submit" disabled={busy}>Save profile</button></div>
+            <h2>Delete chatbot</h2>
+            <p>This permanently deletes <strong>{bot.name}</strong>, its conversations and visitor history. Websites using its embed code stop showing the chat.</p>
+            <label htmlFor="delete-confirm">Type the chatbot name to confirm</label>
+            <input id="delete-confirm" value={confirm} onChange={event => setConfirm(event.target.value)} autoComplete="off" />
+            <div className="settings-footer"><button type="submit" className="danger" disabled={busy || confirm !== bot.name}>Delete chatbot</button></div>
         </form>}
-        {section === "team" && admin && <div className="member-settings">
-            <h2>Invite a teammate</h2>
-            <form className="invite-form" onSubmit={event => {
-                event.preventDefault();
-                run(async () => {
-                    const result = await api(path + "/invite", { email });
-                    update({ members: [...new Set([...(bot.members || []), result.email])].sort() });
-                    setEmail("");
-                    setNotice(result.sent ? "Invitation code sent." : "Access was granted. The email failed to send. Retry the invitation or have the user request a code from the login page.");
-                });
-            }}>
-                <label htmlFor="invite-email">Invite email</label>
-                <div>
-                    <input id="invite-email" type="email" required value={email} onChange={event => setEmail(event.target.value)} />
-                    <button type="submit" disabled={busy}>Send invitation</button>
-                </div>
-            </form>
-            <h3>Members</h3>
-            {!bot.members?.length && <p className="empty-list">No teammates invited yet.</p>}
-            {(bot.members || []).map(member => <div className="member-row" key={member}>
-                <span>{member}</span><button type="button" disabled={busy} className="secondary" onClick={() => run(async () => {
-                    await api(path + "/revoke", { email: member });
-                    update({ members: bot.members.filter(email => email !== member) });
-                    setNotice("Chatbot access revoked.");
-                })}>Revoke access</button>
-            </div>)}
-        </div>}
         {notice && <p className="form-notice" role="status">{notice}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
     </section>;

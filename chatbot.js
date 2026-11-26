@@ -96,6 +96,12 @@ p { margin: 0; }
 .ai-presenter-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--ai-accent-focus); font-weight: 700; }
 .ai-presenter-name { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; }
 .ai-managed-typing { width: fit-content; display: flex; align-items: center; gap: 3px; }
+.ai-rating { display: grid; justify-items: center; gap: 6px; margin: 14px 0; padding: 12px; border-radius: 12px; background: rgba(var(--ai-accent-rgb), .08); text-align: center; font-size: 13px; }
+.ai-rating div { display: flex; gap: 2px; }
+.ai-rating button { background: none; border: 0; cursor: pointer; font-size: 24px; line-height: 1; color: #c4c9d4; padding: 2px; }
+.ai-rating div:hover button { color: #f5b301; }
+.ai-rating div button:hover ~ button { color: #c4c9d4; }
+.ai-rating button.on { color: #f5b301; }
 @media (max-width: 430px) {
     :host #ai-chat-container { width: calc(100vw - 32px); right: 16px; max-height: calc(100dvh - 110px); }
     :host #ai-chat-body { min-height: 0; }
@@ -731,6 +737,8 @@ ${PROMPT}`,
         let retry;
         let typing;
         let typingLabel = "";
+        let rating;
+        const REALTIME = cfg.realtime;
         const assistant = { name: AGENT, avatar: ICON };
         const defaultAgent = { name: "Support agent" };
 
@@ -790,10 +798,19 @@ ${PROMPT}`,
             chatBody.appendChild(bubble);
         }
 
+        function pageMeta() {
+            let timezone = "";
+            try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+            return encodeURIComponent(JSON.stringify({
+                url: location.href.slice(0, 1000), title: document.title.slice(0, 200), referrer: document.referrer.slice(0, 1000),
+                language: navigator.language || "", timezone, screen: screen.width + "x" + screen.height
+            }));
+        }
+
         async function request(payload) {
             const response = await fetch(SUPPORT_API, {
                 method: payload ? "POST" : "GET",
-                headers: { "X-Chat-Session": session, ...(payload && { "Content-Type": "application/json" }) },
+                headers: { "X-Chat-Session": session, "X-Chat-Meta": pageMeta(), ...(payload && { "Content-Type": "application/json" }) },
                 body: payload && JSON.stringify(payload),
                 signal: AbortSignal.timeout(10000)
             });
@@ -804,7 +821,94 @@ ${PROMPT}`,
             return result;
         }
 
+        function ratingCard() {
+            const card = document.createElement("div");
+            card.className = "ai-rating";
+            const label = document.createElement("span");
+            label.textContent = "How was your chat?";
+            const stars = document.createElement("div");
+            for (let value = 1; value <= 5; value++) {
+                const star = document.createElement("button");
+                star.type = "button";
+                star.textContent = "\u2605";
+                star.setAttribute("aria-label", value + (value > 1 ? " stars" : " star"));
+                star.onclick = async () => {
+                    stars.querySelectorAll("button").forEach((item, index) => { item.disabled = true; item.classList.toggle("on", index < value); });
+                    try {
+                        await request({ rating: value });
+                        label.textContent = "Thanks for your feedback!";
+                    } catch (error) {
+                        label.textContent = error.message;
+                        stars.querySelectorAll("button").forEach(item => { item.disabled = false; });
+                    }
+                };
+                stars.appendChild(star);
+            }
+            card.append(label, stars);
+            return card;
+        }
+
+        function showRating(chat) {
+            const wanted = chat.status === "closed" && !chat.rating && chat.messages.some(message => message.role === "visitor");
+            if (wanted && !rating?.isConnected) {
+                rating = ratingCard();
+                chatBody.appendChild(rating);
+                chatBody.scrollTop = chatBody.scrollHeight;
+            } else if (!wanted && chat.status !== "closed") {
+                rating?.remove();
+                rating = undefined;
+            }
+        }
+
+        // Minimal Supabase Realtime client: joins this conversation's broadcast topic so new
+        // replies arrive instantly. Polling continues slowly as a fallback.
+        let socket;
+        let socketTopic = "";
+        let socketReady = false;
+        let socketRef = 0;
+        let heartbeat;
+        function connect(topic) {
+            if (!REALTIME?.url || !REALTIME?.key || !topic || socketTopic === topic || typeof WebSocket === "undefined") return;
+            socketTopic = topic;
+            const url = REALTIME.url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(REALTIME.key) + "&vsn=1.0.0";
+            try { socket = new WebSocket(url); } catch (e) { socketTopic = ""; return; }
+            socket.onopen = () => {
+                socket.send(JSON.stringify({
+                    topic: "realtime:" + topic, event: "phx_join", ref: String(++socketRef),
+                    payload: { config: { broadcast: { self: false }, presence: { key: "" }, private: false } }
+                }));
+                clearInterval(heartbeat);
+                heartbeat = setInterval(() => socket.readyState === 1 &&
+                    socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(++socketRef) })), 25000);
+            };
+            socket.onmessage = event => {
+                let message;
+                try { message = JSON.parse(event.data); } catch (e) { return; }
+                if (message.event === "phx_reply" && message.topic === "realtime:" + topic) socketReady = message.payload?.status === "ok";
+                if (message.event === "broadcast" && message.payload?.event === "update") refresh();
+            };
+            socket.onclose = () => {
+                socketReady = false;
+                clearInterval(heartbeat);
+                const retryTopic = socketTopic;
+                socketTopic = "";
+                setTimeout(() => connect(retryTopic), 5000);
+            };
+        }
+
+        let lastTyping = 0;
+        chatInput.addEventListener("input", () => {
+            const value = chatInput.value.trim();
+            if (!value || !socketReady || Date.now() - lastTyping < 1500) return;
+            lastTyping = Date.now();
+            socket.send(JSON.stringify({
+                topic: "realtime:" + socketTopic, event: "broadcast", ref: String(++socketRef),
+                payload: { type: "broadcast", event: "visitor_typing", payload: { text: value.slice(0, 300) } }
+            }));
+        });
+
         function show(chat) {
+            if (chat.channel) connect(chat.channel);
             if (chat.revision < revision) return;
             if (chat.revision === 0 && revision === -1) {
                 greeting = renderMessage(GREETING, "bot", false);
@@ -820,7 +924,8 @@ ${PROMPT}`,
             const active = live ? chat.agent || defaultAgent : assistant;
             const headerName = $("ai-header-name");
             if (headerName.textContent !== active.name) headerName.textContent = active.name;
-            const statusText = live ? "Live support · " + active.name
+            const statusText = chat.status === "closed" ? "Conversation closed · Send a message to start again"
+                : live ? "Live support · " + active.name
                 : chat.aiEnabled === false ? "Waiting for support" : "AI assistant";
             if (status.textContent !== statusText) status.textContent = statusText;
             if (chat.messages.length > shown) {
@@ -839,19 +944,27 @@ ${PROMPT}`,
                 chatBody.scrollTop = chatBody.scrollHeight;
             }
             showTyping(live ? chat.typingAgent?.name || "" : chat.pending && chat.aiEnabled !== false ? assistant.name : "");
+            showRating(chat);
         }
 
-        async function poll() {
+        let pollTimer;
+        let polling = false;
+        async function refresh() {
+            if (polling) return;
+            polling = true;
+            clearTimeout(pollTimer);
             try {
                 show(await request());
             } catch {
                 showTyping("");
                 status.textContent = "Reconnecting to support…";
             } finally {
-                setTimeout(poll, 2000);
+                polling = false;
+                // Poll quickly only while realtime is down or a reply is pending.
+                pollTimer = setTimeout(refresh, socketReady && !typingLabel ? 25000 : 2500);
             }
         }
-        poll();
+        refresh();
 
         return async function sendManaged() {
             const text = chatInput.value.trim();

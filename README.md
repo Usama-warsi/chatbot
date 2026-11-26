@@ -46,11 +46,21 @@ For direct mode, import `Multi-Site-Chatbot.json`, choose the OpenRouter credent
 
 ## Next.js support inbox
 
-1. Apply the files in [`supabase/migrations`](supabase/migrations) in filename order. The database stores chatbot settings, account assignments and conversations. Apply only migrations your project has yet to run.
-2. In Supabase Auth, configure email templates to include `{{ .Token }}` and a link to your Cynn Chat `/support` page. Use the **Magic Link** template for returning users and **Confirm signup** for new users when confirmation is enabled. Configure SMTP for invitation and login email delivery. [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
-3. Create the initial admin in **Authentication → Users**. Set the comma-separated `SUPPORT_ADMIN_EMAILS` to the platform administrators only. The dashboard sends a code when an admin invites a user. If your shared Supabase disables new signups, provision the invited email in Auth first. Cynn Chat checks chatbot membership on protected requests.
+Cynn Chat is a multi-company live chat platform:
+
+- **Platform admins** (emails in `SUPPORT_ADMIN_EMAILS`) open `/admin` to create, rename and suspend companies and invite each company's owner.
+- **Companies** have staff with three roles. **Owners** manage everything, including other owners. **Admins** manage chatbots, team members (except owners) and saved replies. **Agents** answer chats for the chatbots assigned to them.
+- **Inbox** (`/dashboard`): Open, Mine, Unassigned, Closed and All views, search across messages and visitor names, unread markers, join / hand back to AI, close / reopen, assignment, tags, internal notes, saved replies (type `/` in the composer), and visitor ratings.
+- **Live visitors**: everyone currently on a site running the widget, with IP, approximate location, device, browser, current page and referrer, even before they start a chat.
+- **Realtime**: the server publishes Supabase Realtime broadcasts on every change. The dashboard and widget update instantly, show visitor and agent typing, and fall back to slow polling if the socket drops. The dashboard plays a sound and shows a desktop notification for new chats, new messages and arriving visitors.
+
+### Setup
+
+1. Apply the files in [`supabase/migrations`](supabase/migrations) in filename order. Apply only migrations your project has yet to run. `202611280001_companies_workspace.sql` moves existing chatbots and their members into a "Cynn Studios" company (members become agents).
+2. In Supabase Auth, configure email templates to show `{{ .Token }}`. Cynn Chat signs in with the code, not the link. If the Supabase project is shared with other apps, link to `{{ .RedirectTo }}` instead of `{{ .SiteURL }}` and add `https://YOUR-CHAT-DOMAIN/**` to the Auth redirect allow list (`ADDITIONAL_REDIRECT_URLS` on self-hosted). Configure SMTP for invitation and login email delivery. [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+3. Set `SUPPORT_ADMIN_EMAILS` to the comma-separated platform administrators. Sign in at `/` and create companies under **Platform admin**.
 4. Import [the managed workflow](Managed-Support-Chatbot.json) in n8n and select the OpenRouter credential. Set up a Header Auth credential with name `Authorization` and value `Bearer YOUR_TOKEN`. Publish the workflow and copy its production webhook URL. Each additional workflow needs its own production webhook path.
-5. Copy `.env.example` to `.env.local`. Set `APP_ORIGIN`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_CHATBOT_JWT`, and `SUPPORT_ADMIN_EMAILS`. In `CHAT_WEBHOOK_ORIGINS`, list trusted n8n HTTPS origins separated by commas. Users can save production `/webhook/` URLs on those origins from the dashboard.
+5. Copy `.env.example` to `.env.local`. Set `APP_ORIGIN`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_CHATBOT_JWT`, and `SUPPORT_ADMIN_EMAILS`. In `CHAT_WEBHOOK_ORIGINS`, list trusted n8n HTTPS origins separated by commas.
 6. From this directory, use Node.js 20.20 or newer and start the app.
 
 ```powershell
@@ -60,11 +70,11 @@ npm ci
 npm run dev
 ```
 
-Open [the dashboard](http://localhost:3004/support), sign in as an admin, and create a chatbot. If the same checkout also has a production `APP_ORIGIN`, set `APP_ORIGIN=http://localhost:3004` in `.env.development.local` for local development. Use **Widget** for the name, color, greeting, and website origins. In **AI & webhooks**, enter AI instructions, add n8n production webhooks, and choose which one is active. Paste the token without a `Bearer` prefix. Use **Team access** to email an invitation code. Invitees enter their email on the sign-in screen and click **I already have a code**. Their dashboard shows only chatbots assigned to them.
+Open [the app](http://localhost:3004/) and sign in. If the same checkout also has a production `APP_ORIGIN`, set `APP_ORIGIN=http://localhost:3004` in `.env.development.local` for local development. Under **Chatbots**, set the name, color, greeting, headshot and website origins, copy the embed code, and configure AI instructions and n8n webhooks. Paste webhook tokens without a `Bearer` prefix. Under **Team**, invite staff; agents only see the chatbots you tick. Under **My profile**, each teammate sets the name and photo visitors see.
 
-Open **Visitor preview** from the dashboard header. Send a message, open **Inbox**, select the conversation, and click **Join conversation**. Replies appear in the widget within about two seconds. **Return to AI** resumes the selected webhook. AI replies that finish after a human takes over are discarded. Admins can view pre-migration history under **Legacy conversations**.
+Use **Visitor preview** to open `/demo` with the widget. Send a message, then select it in the **Inbox** and click **Join chat**. AI replies that finish after a human takes over are discarded. When an agent closes a chat, the visitor can rate it; a new visitor message reopens it.
 
-Set the assistant headshot under **Widget**. Under **Agent profile**, each teammate can set their own public display name and headshot for the selected chatbot. The widget shows these profiles in its join and leave cards, plus typing indicators for the AI and live agent. Apply the `202611270002_chat_presence.sql` migration before deploying these controls.
+Visitor location comes from the `CF-IPCountry` header when present and otherwise from a lookup at `get.geojs.io`, cached in memory. Put the app behind a proxy that sets `X-Real-IP` or `X-Forwarded-For`.
 
 ### Chatbot database token
 
