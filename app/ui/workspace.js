@@ -113,7 +113,7 @@ export default function Workspace({ session, onLogout }) {
     const visible = Object.keys(sections).filter(key => manage || !["team", "chatbots"].includes(key));
     if (!company) return <main className="page-loading" role="status">
         <p>Your account isn't part of a company yet.</p>
-        {session.superAdmin ? <a className="button-link" href="/admin">Open platform admin</a> : <button type="button" onClick={signOut}>Sign out</button>}
+        {session.platform ? <a className="button-link" href="/admin">Open platform admin</a> : <button type="button" onClick={signOut}>Sign out</button>}
     </main>;
 
     return <div className={"workspace" + (menuOpen ? " menu-open" : "")}>
@@ -132,7 +132,7 @@ export default function Workspace({ session, onLogout }) {
                     {key === "inbox" && unread > 0 && <span className="nav-badge">{unread}</span>}
                     {key === "visitors" && overview?.stats.online > 0 && <span className="nav-badge soft">{overview.stats.online}</span>}
                 </button>)}
-                {session.superAdmin && <a className="nav-link" href="/admin"><span aria-hidden="true">★</span>Platform admin</a>}
+                {session.platform && <a className="nav-link" href="/admin"><span aria-hidden="true">★</span>Platform admin</a>}
             </nav>
             <div className="sidebar-footer">
                 <div className="alert-settings">
@@ -144,7 +144,7 @@ export default function Workspace({ session, onLogout }) {
                 <div className="account">
                     <span className={"live-indicator" + (live ? " on" : "")} title={live ? "Realtime connected" : "Realtime offline, polling"}>{live ? "Live" : "Offline"}</span>
                     <span className="account-email" title={session.email}>{session.email}</span>
-                    <small className="muted">{session.superAdmin ? "Platform admin" : company.role[0].toUpperCase() + company.role.slice(1)}</small>
+                    <small className="muted">{session.platform ? "Platform " + session.platform : company.role[0].toUpperCase() + company.role.slice(1)}</small>
                     <button type="button" className="link-button" onClick={signOut}>Sign out</button>
                 </div>
             </div>
