@@ -96,7 +96,7 @@ const AI_CHAT_CSS = "#ai-chat-toggle {\n    position: fixed;\n    bottom: 25px;\
 function configFromDataset(ds) {
     const out = {};
     if (!ds) return out;
-    ["backend", "agent", "domain", "color", "icon", "prompt"].forEach(function (k) {
+    ["backend", "supportBackend", "agent", "domain", "color", "icon", "prompt"].forEach(function (k) {
         if (ds[k]) out[k] = ds[k];
     });
     if (ds.powered) out.poweredBy = ds.powered;
@@ -144,6 +144,9 @@ function aiChatInit(userConfig) {
         clean(userConfig)
     );
     const BACKEND = cfg.backend || "";
+    const SUPPORT_API = cfg.supportBackend
+        ? new URL(cfg.supportBackend.replace(/\/$/, "") + "/api/chat", location.href).href
+        : "";
     const AGENT = cfg.agent || "Site Assistant";
     const DOMAIN = cfg.domain || "";
     const COLOR = cfg.color || "#0d6efd";
@@ -197,7 +200,7 @@ ${PROMPT}`,
     let userIP = "unknown";
 
     // Fetch user IP (gives up after 3s so the chat history still loads)
-    const ipReady = Promise.race([
+    const ipReady = SUPPORT_API ? Promise.resolve() : Promise.race([
         fetch('https://api.ipify.org?format=json')
             .then(res => res.json())
             .then(data => {
@@ -275,6 +278,10 @@ ${PROMPT}`,
 
     // Initialize the widget only if backend is healthy
     async function initIfBackendAvailable() {
+        if (SUPPORT_API) {
+            initWidget();
+            return;
+        }
         const ok = await checkBackend();
         if (!ok) {
             console.warn('Chat backend not available — widget will not be shown.');
@@ -463,7 +470,7 @@ ${PROMPT}`,
     }
 
     // Restore earlier messages after a reload
-    ipReady.then(() => {
+    if (!SUPPORT_API) ipReady.then(() => {
         const saved = loadHistory();
         const newThisPage = chatHistory;
         const firstNew = chatBody.querySelector(".ai-msg");
@@ -511,6 +518,10 @@ ${PROMPT}`,
         }
         // Convert markdown bold to HTML and preserve line breaks
         const formatted = text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
             .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color: inherit; text-decoration: underline;">$1</a>')  // [text](link)
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')  // Bold text
             .replace(/\n/g, "<br>");
@@ -666,7 +677,7 @@ ${PROMPT}`,
                         hasUnreadMessage = true;
                         badge.classList.remove('visible');  // Hide badge when message arrives
                         const preview = reply.replace(/<br>/g, ' ').substring(0, 60);
-                        $('ai-notif-text').innerHTML = preview + (reply.length > 60 ? '...' : '');
+                        $('ai-notif-text').textContent = preview + (reply.length > 60 ? '...' : '');
                         notification.style.display = 'block';
                     }
                 }
@@ -690,9 +701,103 @@ ${PROMPT}`,
 
     }
 
-    sendBtn.onclick = sendMessage;
+    function managedChat() {
+        const cookie = "ai_support_sid";
+        let session = getCookie(cookie);
+        if (!/^[a-f0-9-]{36}$/i.test(session)) session = crypto.randomUUID();
+        setCookie(cookie, session, 30);
+        const status = document.createElement("div");
+        status.setAttribute("role", "status");
+        status.style.cssText = "padding:8px 16px;font-size:12px;border-bottom:1px solid #ddd";
+        $("ai-chat-header").after(status);
+        chatInput.maxLength = 4000;
+        status.textContent = "Connecting to support…";
+        let revision = -1;
+        let shown = 0;
+        let greeting;
+        let sending = false;
+        let retry;
+
+        async function request(payload) {
+            const response = await fetch(SUPPORT_API, {
+                method: payload ? "POST" : "GET",
+                headers: { "X-Chat-Session": session, ...(payload && { "Content-Type": "application/json" }) },
+                body: payload && JSON.stringify(payload),
+                signal: AbortSignal.timeout(10000)
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw Object.assign(new Error(result.error || "Chat is temporarily unavailable."), { confirmed: true });
+            }
+            return result;
+        }
+
+        function show(chat) {
+            if (chat.revision < revision) return;
+            if (chat.revision === 0 && revision === -1) {
+                greeting = renderMessage(GREETING, "bot", false);
+                chatBody.appendChild(greeting);
+                if (AUTO_OPEN && !getCookie("ai_support_greeted")) {
+                    chatContainer.style.display = "flex";
+                    updateBadgeVisibility();
+                }
+                setCookie("ai_support_greeted", "1", 30);
+            }
+            revision = chat.revision;
+            status.textContent = chat.mode === "human" ? "Live support is connected"
+                : chat.pending ? "AI assistant is replying…" : "AI assistant";
+            if (chat.messages.length > shown) {
+                greeting?.remove();
+                for (const message of chat.messages.slice(shown)) {
+                    const label = message.role === "agent" ? "Support agent: " : "";
+                    chatBody.appendChild(renderMessage(label + message.text, message.role === "visitor" ? "user" : "bot", false));
+                    if (shown > 0 && message.role === "agent" && chatContainer.style.display !== "flex") {
+                        hasUnreadMessage = true;
+                        $("ai-notif-text").textContent = message.text.slice(0, 60);
+                        notification.style.display = "block";
+                    }
+                }
+                shown = chat.messages.length;
+                chatBody.scrollTop = chatBody.scrollHeight;
+            }
+        }
+
+        async function poll() {
+            try {
+                show(await request());
+            } catch {
+                status.textContent = "Reconnecting to support…";
+            } finally {
+                setTimeout(poll, 2000);
+            }
+        }
+        poll();
+
+        return async function sendManaged() {
+            const text = chatInput.value.trim();
+            if (!text || sending) return;
+            sending = true;
+            sendBtn.disabled = true;
+            retry = retry?.text === text ? retry : { text, id: crypto.randomUUID() };
+            try {
+                show(await request(retry));
+                retry = undefined;
+                if (chatInput.value.trim() === text) chatInput.value = "";
+            } catch (error) {
+                const message = error.confirmed ? error.message : "Message delivery could not be confirmed. Press Send to retry.";
+                chatBody.appendChild(renderMessage(message, "bot", false));
+                chatBody.scrollTop = chatBody.scrollHeight;
+            } finally {
+                sending = false;
+                sendBtn.disabled = false;
+            }
+        };
+    }
+
+    const send = SUPPORT_API ? managedChat() : sendMessage;
+    sendBtn.onclick = send;
     chatInput.addEventListener("keypress", (e) => {
-        if (e.key === "Enter") sendMessage();
+        if (e.key === "Enter") send();
     });
 
     }

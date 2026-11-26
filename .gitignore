@@ -1,0 +1,9 @@
+support.env
+support-data/
+node_modules/
+.next/
+.env*
+!.env.example
+config.txt
+screencapture-*.png
+*.log

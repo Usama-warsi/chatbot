@@ -3,20 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Embed Test - Init Function</title>
+    <title>Live Chat Demo</title>
 </head>
 <body>
-    <h1>Tareeqa 2: AIChat.init() function</h1>
-    <p>Script load hoti hai, phir page khud function se chatbot start karta hai.</p>
+    <h1>Live Chat Demo</h1>
+    <p>Send a message as a visitor. Open the <a href="/support" target="_blank" rel="noopener">support inbox</a> to take over the conversation.</p>
 
     <script src="chatbot.js" data-auto="false"></script>
     <script>
         AIChat.init({
             agent: "Eric",
+            supportBackend: location.origin,
             color: "#7c3aed",
             poweredBy: "codrammer.com",
-            poweredByUrl: "https://codrammer.com",
-            prompt: "You are a friendly assistant for this website. Help visitors with their questions about our services."
+            poweredByUrl: "https://codrammer.com"
         });
     </script>
 </body>
