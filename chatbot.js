@@ -88,6 +88,18 @@ p { margin: 0; }
 #ai-chat-footer input { min-width: 0; color: #1f2937; }
 #ai-chat-footer button { flex: 0 0 auto; }
 #ai-chat-header { line-height: 1.2; }
+.ai-live-status { padding: 8px 16px; font-size: 12px; border-bottom: 1px solid #ddd; }
+#ai-chat-container.dark .ai-live-status { border-color: #374151; }
+.ai-presence-event { display: grid; justify-items: center; gap: 3px; margin: 15px 0; text-align: center; font-size: 12px; }
+.ai-presence-event > strong { font-size: 13px; }
+.ai-presence-event > span:last-child { opacity: .75; }
+.ai-presenter-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--ai-accent-focus); font-weight: 700; }
+.ai-presenter-name { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; }
+.ai-managed-typing { width: fit-content; display: flex; align-items: center; gap: 3px; }
+@media (max-width: 430px) {
+    :host #ai-chat-container { width: calc(100vw - 32px); right: 16px; max-height: calc(100dvh - 110px); }
+    :host #ai-chat-body { min-height: 0; }
+}
 `;
 
 const AI_CHAT_CSS = "#ai-chat-toggle {\n    position: fixed;\n    bottom: 25px;\n    right: 25px;\n    background: linear-gradient(135deg, var(--ai-accent) 0%, var(--ai-accent-2) 100%);\n    color: white;\n    border-radius: 50%;\n    width: 70px;\n    height: 70px;\n    border: none;\n    cursor: pointer;\n    font-size: 28px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    z-index: 9999;\n    box-shadow: 0 8px 24px var(--ai-accent-shadow);\n    transition: all 0.3s ease;\n    transform: scale(1);\n    padding:10px;\n}\n\n#ai-chat-toggle:hover {\n    transform: scale(1.1);\n    box-shadow: 0 12px 32px var(--ai-accent-shadow);\n}\n\n#ai-chat-toggle:active {\n    transform: scale(0.95);\n}\n\n/* Small badge shown when chat is hidden */\n#ai-chat-badge {\n    position: fixed;\n    bottom: 100px;\n    right: 25px;\n    background: rgba(var(--ai-accent-rgb), 0.96);\n    color: white;\n    border: none;\n    padding: 8px 12px;\n    border-radius: 999px;\n    box-shadow: 0 8px 24px var(--ai-accent-shadow);\n    font-size: 13px;\n    cursor: pointer;\n    z-index: 9998;\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    transition: opacity 0.5s ease, transform 0.5s ease;\n    opacity: 0;\n    pointer-events: none;\n}\n\n#ai-chat-badge.visible {\n    opacity: 1;\n    pointer-events: auto;\n    animation: badgePulse 0.5s ease-out;\n}\n\n#ai-chat-badge:hover {\n    transform: translateY(-3px);\n    box-shadow: 0 12px 32px var(--ai-accent-shadow);\n}\n\n#ai-chat-badge:focus {\n    outline: none;\n    box-shadow: 0 0 0 4px var(--ai-accent-focus);\n}\n\n@keyframes badgePulse {\n    0% {\n        opacity: 0;\n        transform: scale(0.8) translateY(10px);\n    }\n    100% {\n        opacity: 1;\n        transform: scale(1) translateY(0);\n    }\n}\n\n#ai-chat-container {\n    position: fixed;\n    bottom: 90px;\n    right: 25px;\n    width: 380px;\n    max-height: 600px;\n    background: #fff;\n    border-radius: 16px;\n    box-shadow: 0 20px 60px rgba(0,0,0,0.15);\n    display: flex;\n    flex-direction: column;\n    overflow: hidden;\n    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;\n    z-index: 9999;\n    display: none;\n    animation: slideUp 0.3s ease-out;\n}\n\n@keyframes slideUp {\n    from {\n        opacity: 0;\n        transform: translateY(20px);\n    }\n    to {\n        opacity: 1;\n        transform: translateY(0);\n    }\n}\n\n#ai-chat-container.dark {\n    background: #1f2937;\n    color: #f3f4f6;\n}\n\n#ai-chat-header {\n    padding: 16px;\n    background: linear-gradient(135deg, var(--ai-accent) 0%, var(--ai-accent-2) 100%);\n    color: white;\n    font-weight: 600;\n    cursor: grab;\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    font-size: 15px;\n    letter-spacing: 0.3px;\n}\n\n#ai-chat-header.dark {\n    background: #111827;\n    color: #f3f4f6;\n}\n\n#ai-chat-body {\n    flex: 1;\n    padding: 16px;\n    overflow-y: auto;\n    background: #f8fafb;\n    scrollbar-width: thin;\n    scrollbar-color: #cbd5e1 transparent;\n    min-height: 300px;\n}\n\n#ai-chat-body::-webkit-scrollbar {\n    width: 6px;\n}\n\n#ai-chat-body::-webkit-scrollbar-track {\n    background: transparent;\n}\n\n#ai-chat-body::-webkit-scrollbar-thumb {\n    background: #cbd5e1;\n    border-radius: 3px;\n}\n\n#ai-chat-body::-webkit-scrollbar-thumb:hover {\n    background: #94a3b8;\n}\n\n#ai-chat-body.dark {\n    background: #1f2937;\n    color: #f3f4f6;\n}\n\n.ai-msg {\n    max-width: 85%;\n    padding: 12px 16px;\n    border-radius: 14px;\n    margin: 10px 0;\n    word-wrap: break-word;\n    line-height: 1.5;\n    font-size: 14px;\n    animation: fadeIn 0.3s ease-in;\n}\n\n@keyframes fadeIn {\n    from {\n        opacity: 0;\n        transform: translateY(10px);\n    }\n    to {\n        opacity: 1;\n        transform: translateY(0);\n    }\n}\n\n.ai-msg.user {\n    background: linear-gradient(135deg, var(--ai-accent) 0%, var(--ai-accent-2) 100%);\n    color: white;\n    margin-left: auto;\n    border-bottom-right-radius: 4px;\n    box-shadow: 0 2px 8px var(--ai-accent-shadow-weak);\n}\n\n.ai-msg.bot {\n    background: #e8eef7;\n    color: #1f2937;\n    margin-right: auto;\n    border-bottom-left-radius: 4px;\n    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);\n}\n\n.ai-msg strong {\n    font-weight: 600;\n    color: inherit;\n}\n\n.ai-msg.user strong {\n    color: #ffffff;\n}\n\n.ai-msg.bot.dark {\n    background: #374151;\n    color: #f3f4f6;\n}\n\n#ai-chat-footer {\n    display: flex;\n    gap: 8px;\n    padding: 12px 16px;\n    border-top: 1px solid #e2e8f0;\n    background: #fff;\n}\n\n#ai-chat-footer.dark {\n    background: #111827;\n    border-top: 1px solid #374151;\n}\n\n#ai-chat-footer input {\n    flex: 1;\n    padding: 11px 14px;\n    border-radius: 8px;\n    border: 1px solid #e2e8f0;\n    background: #f8fafb;\n    font-size: 14px;\n    transition: all 0.2s ease;\n}\n\n#ai-chat-footer input:focus {\n    outline: none;\n    border-color: var(--ai-accent);\n    background: #fff;\n    box-shadow: 0 0 0 3px var(--ai-accent-focus);\n}\n\n#ai-chat-footer input.dark {\n    border: 1px solid #374151;\n    background: #1f2937;\n    color: #f3f4f6;\n}\n\n#ai-chat-footer button {\n    padding: 11px 16px;\n    border: none;\n    border-radius: 8px;\n    cursor: pointer;\n    background: linear-gradient(135deg, var(--ai-accent) 0%, var(--ai-accent-2) 100%);\n    color: white;\n    font-weight: 500;\n    font-size: 13px;\n    transition: all 0.2s ease;\n    min-width: 60px;\n}\n\n#ai-chat-footer button:hover {\n    box-shadow: 0 4px 12px var(--ai-accent-shadow);\n    transform: translateY(-2px);\n}\n\n#ai-chat-footer button:active {\n    transform: translateY(0);\n}\n\n#ai-chat-footer button.dark {\n    background: #2563eb;\n}\n\n/* Mode toggle (moon) button in header */\n#ai-mode-toggle {\n    background: transparent;\n    border: none;\n    color: inherit;\n    font-size: 16px;\n    padding: 6px;\n    border-radius: 8px;\n    cursor: pointer;\n    transition: background 0.15s ease, transform 0.08s ease;\n}\n\n#ai-mode-toggle:hover {\n    background: rgba(var(--ai-accent-rgb), 0.08);\n    transform: translateY(-1px);\n}\n\n#ai-mode-toggle:active {\n    transform: translateY(0);\n}\n\n#ai-mode-toggle:focus {\n    outline: none;\n    box-shadow: 0 0 0 3px var(--ai-accent-focus);\n}\n\n/* Dark header hover fallback */\n#ai-chat-header.dark #ai-mode-toggle:hover {\n    background: rgba(255,255,255,0.06);\n}\n\n/* Notification popup for new messages when chat is hidden */\n#ai-chat-notification {\n    position: fixed;\n    bottom: 100px;\n    right: 25px;\n    background: rgba(var(--ai-accent-rgb), 0.98);\n    color: white;\n    padding: 12px 16px;\n    border-radius: 12px;\n    box-shadow: 0 10px 30px var(--ai-accent-shadow);\n    z-index: 9998;\n    max-width: 320px;\n    font-size: 14px;\n    cursor: pointer;\n    transition: all 0.3s ease;\n    animation: slideInUp 0.3s ease-out;\n}\n\n#ai-chat-notification:hover {\n    transform: translateY(-3px);\n    box-shadow: 0 14px 40px var(--ai-accent-shadow);\n}\n\n#ai-chat-notification strong {\n    display: block;\n    margin-bottom: 4px;\n    font-weight: 600;\n}\n\n#ai-chat-notification p {\n    margin: 0;\n    opacity: 0.95;\n    line-height: 1.4;\n}\n\n@keyframes slideInUp {\n    from {\n        opacity: 0;\n        transform: translateY(20px);\n    }\n    to {\n        opacity: 1;\n        transform: translateY(0);\n    }\n}\n\n/* Typing indicator dots animation */\n.typing-dots {\n    display: inline-flex;\n    gap: 4px;\n    align-items: center;\n    margin-left: 4px;\n}\n\n.typing-dots span {\n    display: inline-block;\n    width: 8px;\n    height: 8px;\n    border-radius: 50%;\n    background: currentColor;\n    opacity: 0.4;\n    animation: typing 1.4s infinite;\n}\n\n.typing-dots span:nth-child(2) {\n    animation-delay: 0.2s;\n}\n\n.typing-dots span:nth-child(3) {\n    animation-delay: 0.4s;\n}\n\n@keyframes typing {\n    0%, 60%, 100% {\n        opacity: 0.4;\n        transform: translateY(0);\n    }\n    30% {\n        opacity: 1;\n        transform: translateY(-8px);\n    }\n}\n";
@@ -335,7 +347,7 @@ ${PROMPT}`,
         <div style="display: flex; gap: 10px; align-items: center;">
             <span>${notifIcon}</span>
             <div>
-                <strong>${AGENT_HTML}</strong>
+                <strong id="ai-notif-name">${AGENT_HTML}</strong>
                 <p id="ai-notif-text"></p>
             </div>
         </div>
@@ -418,7 +430,7 @@ ${PROMPT}`,
     chatContainer.id = "ai-chat-container";
     chatContainer.innerHTML = `
         <div id="ai-chat-header">
-            ${AGENT_HTML}
+            <span id="ai-header-name">${AGENT_HTML}</span>
             <button id="ai-mode-toggle">🌙</button>
         </div>
         <div id="ai-chat-body"> <div id="ai-agent-profile-card" style="display: flex; flex-direction: column; align-items: center; padding: 24px 0 12px 0;">
@@ -708,7 +720,7 @@ ${PROMPT}`,
         setCookie(cookie, session, 30);
         const status = document.createElement("div");
         status.setAttribute("role", "status");
-        status.style.cssText = "padding:8px 16px;font-size:12px;border-bottom:1px solid #ddd";
+        status.className = "ai-live-status";
         $("ai-chat-header").after(status);
         chatInput.maxLength = 4000;
         status.textContent = "Connecting to support…";
@@ -717,6 +729,66 @@ ${PROMPT}`,
         let greeting;
         let sending = false;
         let retry;
+        let typing;
+        let typingLabel = "";
+        const assistant = { name: AGENT, avatar: ICON };
+        const defaultAgent = { name: "Support agent" };
+
+        function presenceCard(actor, kind) {
+            const element = document.createElement("div");
+            element.className = "ai-presence-event";
+            const avatar = document.createElement(actor.avatar ? "img" : "span");
+            avatar.className = "ai-presenter-avatar";
+            if (actor.avatar) {
+                avatar.src = actor.avatar;
+                avatar.alt = "";
+            } else {
+                avatar.textContent = actor.name.slice(0, 1).toUpperCase();
+                avatar.setAttribute("aria-hidden", "true");
+            }
+            const name = document.createElement("strong");
+            name.textContent = actor.name;
+            const label = document.createElement("span");
+            label.textContent = kind === "left" ? "Left the chat" : "Joined the chat";
+            element.append(avatar, name, label);
+            return element;
+        }
+
+        function showTyping(name) {
+            if (name === typingLabel && (!name || typing?.isConnected)) return;
+            typing?.remove();
+            typingLabel = name;
+            if (!name) return;
+            typing = renderMessage(name + " is typing", "bot", true);
+            typing.setAttribute("role", "status");
+            typing.classList.add("ai-managed-typing");
+            chatBody.appendChild(typing);
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+
+        function showMessage(message) {
+            const events = message.events;
+            if (events?.length) {
+                for (const event of events) chatBody.appendChild(presenceCard(event.actor, event.kind));
+                return;
+            }
+            if (message.role === "system" && message.text === "A support agent joined the chat.") {
+                chatBody.appendChild(presenceCard(defaultAgent, "joined"));
+                return;
+            }
+            if (message.role === "system" && message.text === "The AI assistant is available again.") {
+                chatBody.appendChild(presenceCard(assistant, "joined"));
+                return;
+            }
+            const bubble = renderMessage(message.text, message.role === "visitor" ? "user" : "bot", false);
+            if (message.role === "agent" || message.role === "ai") {
+                const name = document.createElement("strong");
+                name.className = "ai-presenter-name";
+                name.textContent = message.actor?.name || (message.role === "agent" ? defaultAgent.name : assistant.name);
+                bubble.prepend(name);
+            }
+            chatBody.appendChild(bubble);
+        }
 
         async function request(payload) {
             const response = await fetch(SUPPORT_API, {
@@ -744,16 +816,21 @@ ${PROMPT}`,
                 setCookie("ai_support_greeted_" + cfg.chatbotId, "1", 30);
             }
             revision = chat.revision;
-            status.textContent = chat.mode === "human" ? "Live support is connected"
-                : chat.aiEnabled === false ? "Waiting for support"
-                : chat.pending ? "AI assistant is replying…" : "AI assistant";
+            const live = chat.mode === "human";
+            const active = live ? chat.agent || defaultAgent : assistant;
+            const headerName = $("ai-header-name");
+            if (headerName.textContent !== active.name) headerName.textContent = active.name;
+            const statusText = live ? "Live support · " + active.name
+                : chat.aiEnabled === false ? "Waiting for support" : "AI assistant";
+            if (status.textContent !== statusText) status.textContent = statusText;
             if (chat.messages.length > shown) {
                 greeting?.remove();
+                typing?.remove();
                 for (const message of chat.messages.slice(shown)) {
-                    const label = message.role === "agent" ? "Support agent: " : "";
-                    chatBody.appendChild(renderMessage(label + message.text, message.role === "visitor" ? "user" : "bot", false));
+                    showMessage(message);
                     if (shown > 0 && message.role === "agent" && chatContainer.style.display !== "flex") {
                         hasUnreadMessage = true;
+                        $("ai-notif-name").textContent = message.actor?.name || active.name;
                         $("ai-notif-text").textContent = message.text.slice(0, 60);
                         notification.style.display = "block";
                     }
@@ -761,12 +838,14 @@ ${PROMPT}`,
                 shown = chat.messages.length;
                 chatBody.scrollTop = chatBody.scrollHeight;
             }
+            showTyping(live ? chat.typingAgent?.name || "" : chat.pending && chat.aiEnabled !== false ? assistant.name : "");
         }
 
         async function poll() {
             try {
                 show(await request());
             } catch {
+                showTyping("");
                 status.textContent = "Reconnecting to support…";
             } finally {
                 setTimeout(poll, 2000);

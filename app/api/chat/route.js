@@ -65,7 +65,7 @@ async function handle(request) {
         const bot = await readBot(params.get("bot"));
         headers = cors(request, bot);
         if (request.method === "GET" && params.get("settings") === "1") {
-            return json({ agent: bot.name, greeting: bot.greeting, color: bot.color }, 200, headers);
+            return json({ agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar }, 200, headers);
         }
         const token = request.headers.get("x-chat-session");
         if (!token || !uuid.test(token)) fail(400, "Invalid visitor session.");

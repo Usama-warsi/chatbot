@@ -47,12 +47,16 @@ export async function POST(request, { params }) {
         const bot = await scope(request, user);
         const { thread = [] } = await params;
         const [id, action] = thread;
-        if (thread.length !== 2 || !uuid.test(id) || !["join", "release", "reply"].includes(action)) {
+        if (thread.length !== 2 || !uuid.test(id) || !["join", "release", "reply", "typing"].includes(action)) {
             fail(404, "Unknown support action.");
         }
         await findConversation(id, bot);
         const body = await readJson(request);
         const fields = action === "reply" ? messageFields(body) : {};
+        if (action === "typing") {
+            if (!Number.isSafeInteger(body.revision) || body.revision < 0) fail(400, "Invalid conversation revision.");
+            fields.content = String(body.revision);
+        }
         return json(await chatAction(action, { conversation_id: id, staff_email: user.email, ...fields }));
     } catch (error) {
         return errorResponse(error);

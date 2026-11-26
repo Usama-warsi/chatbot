@@ -5,7 +5,7 @@ import Image from "next/image";
 import BotSettings from "./bot-settings";
 
 const roles = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Chat status" };
-const screens = { inbox: "Inbox", widget: "Widget", ai: "AI & webhooks", team: "Team access" };
+const screens = { inbox: "Inbox", widget: "Widget", ai: "AI & webhooks", profile: "Agent profile", team: "Team access" };
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
 
 function BrandLogo() {
@@ -108,8 +108,16 @@ function Inbox({ bot, onLogout }) {
     const [error, setError] = useState("");
     const messages = useRef(null);
     const retry = useRef(null);
+    const typingSentAt = useRef(0);
     const current = thread?.id === selected ? thread : null;
     const scope = "?bot=" + encodeURIComponent(bot);
+
+    function updateDraft(value) {
+        setText(value);
+        if (!value.trim() || current?.mode !== "human" || Date.now() - typingSentAt.current < 2400) return;
+        typingSentAt.current = Date.now();
+        api(`/api/support/${selected}/typing${scope}`, { revision: current.revision }).catch(() => {});
+    }
 
     useEffect(() => {
         let active = true;
@@ -199,7 +207,7 @@ function Inbox({ bot, onLogout }) {
                     {visible.map(chat => <li key={chat.id}>
                         <button type="button" aria-pressed={chat.id === selected} disabled={busy} onClick={() => {
                             if (selected === chat.id) return;
-                            setSelected(chat.id); setText(""); setError(""); retry.current = null;
+                            setSelected(chat.id); setText(""); setError(""); retry.current = null; typingSentAt.current = 0;
                         }}>
                             <span className="conversation-row">
                                 <strong>{chat.site}</strong>
@@ -220,7 +228,7 @@ function Inbox({ bot, onLogout }) {
                     <header className="thread-header conversation-top">
                         <div>
                             <h2>{current.site} · {current.id.slice(0, 8)}</h2>
-                            <p id="mode">{current.mode === "human" ? `Live support · ${current.agentEmail || "Agent joined"}` : "AI assistant"}</p>
+                            <p id="mode">{current.mode === "human" ? current.agent?.name || "Live support" : "AI assistant"}</p>
                         </div>
                         <button type="button" disabled={busy} onClick={() => act(current.mode === "human" ? "release" : "join")}>
                             {current.mode === "human" ? "Return to AI" : "Join conversation"}
@@ -228,14 +236,16 @@ function Inbox({ bot, onLogout }) {
                     </header>
                     <div id="messages" role="log" aria-label="Conversation messages" tabIndex={0} ref={messages}>
                         {current.messages.map(message => <article className={"message " + message.role} key={message.id}>
-                            <header><strong>{roles[message.role]}</strong><time dateTime={message.at}>{time.format(new Date(message.at))}</time></header>
-                            <p>{message.text}</p>
+                            <header><strong>{message.actor?.name || roles[message.role]}</strong><time dateTime={message.at}>{time.format(new Date(message.at))}</time></header>
+                            {message.events?.length ? message.events.map((event, index) => <p key={index}>
+                                {event.actor.name} {event.kind === "left" ? "left the chat" : "joined the chat"}
+                            </p>) : <p>{message.text}</p>}
                         </article>)}
                     </div>
                     {current.mode === "human" && <form className="composer" onSubmit={event => { event.preventDefault(); act("reply"); }}>
                         <label htmlFor="reply">Reply</label>
                         <textarea id="reply" rows="2" maxLength={4000} value={text} disabled={busy}
-                            onChange={event => setText(event.target.value)} required />
+                            onChange={event => updateDraft(event.target.value)} required />
                         <button id="send" type="submit" disabled={busy}>Send reply</button>
                     </form>}
                 </>}
@@ -275,7 +285,7 @@ function Dashboard({ session, onLogout }) {
     }
 
     const botName = bots?.find(bot => bot.id === selected)?.name;
-    const sections = selected === "legacy" ? ["inbox"] : ["inbox", "widget", "ai", ...(session.admin ? ["team"] : [])];
+    const sections = selected === "legacy" ? ["inbox"] : ["inbox", "widget", "ai", "profile", ...(session.admin ? ["team"] : [])];
 
     function createBot(event) {
         event.preventDefault();

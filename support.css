@@ -159,6 +159,10 @@ button:disabled { opacity: .55; cursor: default; }
 .settings-heading { margin: 1.15rem 0 .7rem; flex-wrap: wrap; }
 .settings-heading h3 { margin: 0; }
 .settings-footer { margin-top: 1.2rem; }
+.headshot-field > div { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.headshot-field img, .headshot-field span { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }
+.headshot-field span { display: grid; place-items: center; background: var(--highlight); color: var(--primary); font-weight: 750; }
+.headshot-field input[type="file"] { width: auto; max-width: 100%; }
 .embed-settings { border-top: 1px solid var(--line); margin-top: 1.4rem; }
 #embed-code { font-family: ui-monospace, monospace; font-size: .85rem; background: var(--background); }
 .member-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding: .7rem 0; overflow-wrap: anywhere; }

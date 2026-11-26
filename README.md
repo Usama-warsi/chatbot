@@ -64,6 +64,8 @@ Open [the dashboard](http://localhost:3004/support), sign in as an admin, and cr
 
 Open **Visitor preview** from the dashboard header. Send a message, open **Inbox**, select the conversation, and click **Join conversation**. Replies appear in the widget within about two seconds. **Return to AI** resumes the selected webhook. AI replies that finish after a human takes over are discarded. Admins can view pre-migration history under **Legacy conversations**.
 
+Set the assistant headshot under **Widget**. Under **Agent profile**, each teammate can set their own public display name and headshot for the selected chatbot. The widget shows these profiles in its join and leave cards, plus typing indicators for the AI and live agent. Apply the `202611270002_chat_presence.sql` migration before deploying these controls.
+
 ### Chatbot database token
 
 On your Supabase host, sign a JWT with the signing key trusted by PostgREST. For a self-hosted legacy HS256 setup, use the existing `JWT_SECRET` and claims such as `{"role":"chatbot_api","aud":"authenticated","exp":<Unix expiry in seconds>}`. Store the signed token in the Next.js server's `SUPABASE_CHATBOT_JWT` and replace it before expiry. Keep the signing secret on the Supabase host. The Next.js app sends the project's publishable key in `apikey` and the scoped token in `Authorization`. Staff sessions are handled separately by Supabase Auth. [Supabase JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys)

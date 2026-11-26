@@ -1,4 +1,4 @@
-import { botName, botSettings, dashboardBot, inviteBotMember, listBots, readBot, requireBot } from "../../../../lib/bots";
+import { agentProfile, botName, botSettings, dashboardBot, inviteBotMember, listBots, readBot, requireBot, saveAgentProfile } from "../../../../lib/bots";
 import { checkSameOrigin, database, emailAddress, errorResponse, fail, json, readJson, requireStaff } from "../../../../lib/server";
 
 export async function GET(request, { params }) {
@@ -9,6 +9,7 @@ export async function GET(request, { params }) {
         if (parts.length !== 1) fail(404, "Chatbot not found.");
         await requireBot(user, parts[0]);
         const bot = dashboardBot(await readBot(parts[0]));
+        bot.profile = await agentProfile(bot.id, user.email);
         if (user.admin) {
             const { data, error } = await database().from("support_bot_members").select("email")
                 .eq("bot_id", bot.id).order("email");
@@ -26,7 +27,7 @@ export async function POST(request, { params }) {
         checkSameOrigin(request);
         const user = await requireStaff(request);
         const { parts = [] } = await params;
-        const body = await readJson(request, 65536);
+        const body = await readJson(request, 131072);
         const db = database();
         if (!parts.length) {
             if (!user.admin) fail(403, "Only admins can create chatbots.");
@@ -37,6 +38,7 @@ export async function POST(request, { params }) {
         const [id, action] = parts;
         await requireBot(user, id);
         const bot = await readBot(id);
+        if (parts.length === 2 && action === "profile") return json(await saveAgentProfile(id, user.email, body));
         if (parts.length === 1) {
             if (body.revision !== bot.revision) fail(409, "Settings changed elsewhere. Reload settings and try again.");
             const settings = botSettings(body, bot);

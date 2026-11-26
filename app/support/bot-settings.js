@@ -2,6 +2,40 @@
 
 import { useEffect, useState } from "react";
 
+async function cropHeadshot(file) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
+        throw new Error("Choose a JPEG, PNG or WebP image under 8 MB.");
+    }
+    const image = await createImageBitmap(file);
+    try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 144;
+        const side = Math.min(image.width, image.height);
+        canvas.getContext("2d").drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 144, 144);
+        const avatar = canvas.toDataURL("image/webp", .82);
+        if (avatar.length > 32000) throw new Error("This image is too detailed. Choose another headshot.");
+        return avatar;
+    } finally {
+        image.close();
+    }
+}
+
+function Headshot({ id, label, avatar, name, disabled, onChange, run }) {
+    return <div className="headshot-field">
+        <label htmlFor={id}>{label}</label>
+        <div>
+            {avatar ? <img src={avatar} alt="" width={48} height={48} />
+                : <span aria-hidden="true">{name?.slice(0, 1).toUpperCase() || "?"}</span>}
+            <input id={id} type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={event => {
+                const file = event.target.files[0];
+                event.target.value = "";
+                if (file) run(async () => onChange(await cropHeadshot(file)));
+            }} />
+            {avatar && <button type="button" className="secondary" disabled={disabled} onClick={() => onChange("")}>Remove</button>}
+        </div>
+    </div>;
+}
+
 export default function BotSettings({ id, section, admin, api, onSaved }) {
     const [bot, setBot] = useState(null);
     const [origins, setOrigins] = useState("");
@@ -38,7 +72,7 @@ export default function BotSettings({ id, section, admin, api, onSaved }) {
 
     if (!bot) return <section className="thread bot-settings"><p role="status">{error || "Loading chatbot settings…"}</p></section>;
     return <section className="thread bot-settings">
-        {section !== "team" && <form onSubmit={event => {
+        {["widget", "ai"].includes(section) && <form onSubmit={event => {
             event.preventDefault();
             run(async () => {
                 const updated = await api(path, { ...bot, origins: origins.split(/\r?\n/).map(line => line.trim()).filter(Boolean) });
@@ -52,6 +86,8 @@ export default function BotSettings({ id, section, admin, api, onSaved }) {
                 <h2>Appearance</h2>
                 <label htmlFor="bot-name">Chatbot name</label>
                 <input id="bot-name" value={bot.name} maxLength={80} required onChange={event => update({ name: event.target.value })} />
+                <Headshot id="ai-headshot" label="AI assistant headshot" avatar={bot.avatar} name={bot.name}
+                    disabled={busy} run={run} onChange={avatar => update({ avatar })} />
                 <label htmlFor="bot-color">Widget color</label>
                 <input id="bot-color" type="color" value={bot.color} onChange={event => update({ color: event.target.value })} />
                 <label htmlFor="bot-greeting">Welcome message</label>
@@ -105,6 +141,22 @@ export default function BotSettings({ id, section, admin, api, onSaved }) {
             </div>
             <textarea id="embed-code" aria-label="Embed code" readOnly rows={3} value={script} onFocus={event => event.target.select()} />
         </div>}
+        {section === "profile" && <form onSubmit={event => {
+            event.preventDefault();
+            run(async () => {
+                const profile = await api(path + "/profile", bot.profile);
+                update({ profile });
+                setNotice("Agent profile saved.");
+            });
+        }}>
+            <h2>Agent profile</h2>
+            <label htmlFor="agent-name">Display name</label>
+            <input id="agent-name" value={bot.profile?.name || ""} maxLength={80} required disabled={busy}
+                onChange={event => update({ profile: { ...bot.profile, name: event.target.value } })} />
+            <Headshot id="agent-headshot" label="Your headshot" avatar={bot.profile?.avatar} name={bot.profile?.name}
+                disabled={busy} run={run} onChange={avatar => update({ profile: { ...bot.profile, avatar } })} />
+            <div className="settings-footer"><button type="submit" disabled={busy}>Save profile</button></div>
+        </form>}
         {section === "team" && admin && <div className="member-settings">
             <h2>Invite a teammate</h2>
             <form className="invite-form" onSubmit={event => {
