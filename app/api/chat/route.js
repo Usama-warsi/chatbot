@@ -4,6 +4,7 @@ import {
     broadcast, chatAction, chatResult, companyTopic, conversationTopic, database, errorResponse, fail, json,
     messageFields, originOf, readJson, uuid, visitorKey
 } from "../../../lib/server";
+import { countCachedReply, findCachedReply, saveCachedReply } from "../../../lib/reply-cache";
 import { recordVisitor } from "../../../lib/visitors";
 
 export const maxDuration = 120;
@@ -25,16 +26,23 @@ function announce(bot, key, conversation, kind) {
 async function reply(conversation, fields, site, bot, key) {
     const args = { conversation_id: conversation, message_id: fields.message_id };
     const canned = matchQuickReply(bot, fields.content);
-    if (canned) {
-        await chatAction("ai_reply", { ...args, content: canned.answer });
+    const cached = canned || await findCachedReply(bot, fields.content).catch(error => {
+        console.error("Reply cache lookup failed:", error.code || error.message);
+        return null;
+    });
+    if (cached) {
+        const { saved } = await chatAction("ai_reply", { ...args, content: cached.answer });
+        if (!canned && saved) await countCachedReply(cached).catch(() => {});
         await announce(bot, key, conversation, "ai");
         return;
     }
+    let history = [];
     let output;
     try {
         const { data: context, error } = await database().rpc("support_ai_context", args);
         if (error) throw error;
         if (!context.allowed) return;
+        history = context.history;
         const webhook = bot.webhooks.find(hook => hook.id === bot.active_webhook);
         if (!webhook) throw new Error("No active webhook");
         const endpoint = webhookURL(webhook.url);
@@ -61,8 +69,10 @@ async function reply(conversation, fields, site, bot, key) {
         await announce(bot, key, conversation, "ai");
         return;
     }
-    await chatAction("ai_reply", { ...args, content: output.slice(0, 16000) });
+    const { saved } = await chatAction("ai_reply", { ...args, content: output.slice(0, 16000) });
     await announce(bot, key, conversation, "ai");
+    if (saved) await saveCachedReply(bot, fields.content, output.slice(0, 16000), history)
+        .catch(error => console.error("Reply cache save failed:", error.code || error.message));
 }
 
 export async function OPTIONS(request) {

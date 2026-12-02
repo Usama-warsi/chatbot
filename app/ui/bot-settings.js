@@ -11,6 +11,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [script, setScript] = useState("");
+    const [answers, setAnswers] = useState(null);
     const path = "/api/bots/" + id;
 
     useEffect(() => {
@@ -23,6 +24,14 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
         }).catch(problem => { if (active) setError(problem.message); });
         return () => { active = false; };
     }, [api, id, path]);
+
+    useEffect(() => {
+        if (section !== "ai") return;
+        let active = true;
+        api(path + "/cache").then(data => { if (active) setAnswers(data.answers); })
+            .catch(problem => { if (active) setError(problem.message); });
+        return () => { active = false; };
+    }, [api, path, section]);
 
     function update(fields) { setBot(current => ({ ...current, ...fields })); }
     function changeWebhook(key, fields) {
@@ -48,6 +57,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 const updated = await api(path, { ...bot, origins: origins.split(/\r?\n/).map(line => line.trim()).filter(Boolean) });
                 update(updated);
                 onSaved(updated);
+                if (section === "ai") setAnswers((await api(path + "/cache")).answers);
                 setNotice("Settings saved.");
             });
         }}>
@@ -98,6 +108,9 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                         active_webhook: bot.active_webhook === hook.id ? null : bot.active_webhook
                     })}>Remove webhook</button>
                 </fieldset>)}
+                <label className="inline-field"><input type="checkbox" checked={Boolean(bot.cache_replies)}
+                    onChange={event => update({ cache_replies: event.target.checked })} /> Save AI answers and reuse them for repeated questions</label>
+                <p className="hint">A question that asks the same thing as an earlier one gets the saved answer without calling the webhook. Saved answers expire after 30 days and are cleared when the AI instructions change.</p>
                 <label htmlFor="active-hook">Active webhook</label>
                 <select id="active-hook" value={bot.active_webhook || ""} onChange={event => update({ active_webhook: event.target.value || null })}>
                     <option value="">AI disabled</option>
@@ -129,6 +142,23 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <div className="settings-footer"><button type="submit">Save settings</button></div>
             </fieldset>
         </form>}
+        {section === "ai" && answers && <div className="embed-settings">
+            <div className="settings-heading">
+                <h2>Saved AI answers</h2>
+                {answers.length > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
+                    setAnswers((await api(path + "/cache", { id: "all" })).answers);
+                    setNotice("Saved answers cleared.");
+                })}>Clear all</button>}
+            </div>
+            {!answers.length && <p className="hint">No saved answers yet. They appear here after the AI answers visitors' questions.</p>}
+            {answers.map(answer => <fieldset key={answer.id} className="hook">
+                <p><strong>{answer.question}</strong> · used {answer.hits} {answer.hits === 1 ? "time" : "times"}</p>
+                <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{answer.answer.length > 400 ? answer.answer.slice(0, 400) + "…" : answer.answer}</p>
+                <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
+                    setAnswers((await api(path + "/cache", { id: answer.id })).answers);
+                })}>Delete</button>
+            </fieldset>)}
+        </div>}
         {section === "widget" && <div className="embed-settings">
             <div className="settings-heading">
                 <h2>Website embed</h2>

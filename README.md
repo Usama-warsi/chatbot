@@ -91,6 +91,8 @@ In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up 
 
 Quick replies (chatbot settings → AI & webhooks) appear as buttons in the widget. A message that equals a button's text or a keyword, or a message of up to six words that contains a keyword, gets the saved answer straight from the database without calling n8n. This also works when AI is disabled. Turn on **Open the chat automatically on every page load** under Widget & embed to open the chat on each page load. Otherwise it opens only on a visitor's first visit.
 
+With **Save AI answers and reuse them for repeated questions** on (the default), each AI answer to a standalone question is saved. A later question with the same meaningful words (ignoring order, filler words and plurals, in English and Roman Urdu) gets the saved answer without calling n8n. Saved answers expire after 30 days, are cleared when the AI instructions change, and can be reviewed or deleted under **Saved AI answers**.
+
 On a VPS, run `npm run prod` to install locked dependencies, build, and start the app. If dependencies are installed, use `npm run build` followed by `npm start`. Point your reverse proxy at `127.0.0.1:3004`. Both development and production startup stop existing TCP listeners on port 3004, so reserve that port for Cynn Chat.
 
 On a Next.js host, use Route Handlers and `after()` support and allow a function duration of at least 120 seconds for `/api/chat`. The widget allows one pending AI request per conversation. Human-mode messages can be sent independently. Supabase retains transcripts and handoff state across restarts. A server restart can interrupt an AI request. Its pending state expires after roughly two minutes.

@@ -1,12 +1,18 @@
 import { botSettings, dashboardBot, requireBot } from "../../../../lib/bots";
+import { deleteCachedReplies, listCachedReplies } from "../../../../lib/reply-cache";
 import { checkSameOrigin, database, errorResponse, fail, json, readJson, requireCompany, requireStaff } from "../../../../lib/server";
 
 export async function GET(request, { params }) {
     try {
         const user = await requireStaff(request);
         const { parts = [] } = await params;
+        const [id, action] = parts;
+        if (parts.length === 2 && action === "cache") {
+            await requireBot(user, id);
+            return json({ answers: await listCachedReplies(id) });
+        }
         if (parts.length !== 1) fail(404, "Chatbot not found.");
-        const { bot } = await requireBot(user, parts[0]);
+        const { bot } = await requireBot(user, id);
         return json(dashboardBot(bot));
     } catch (error) {
         return errorResponse(error);
@@ -29,6 +35,10 @@ export async function POST(request, { params }) {
             if (error) throw error;
             return json({ deleted: true });
         }
+        if (parts.length === 2 && action === "cache") {
+            await deleteCachedReplies(id, body.id);
+            return json({ answers: await listCachedReplies(id) });
+        }
         if (parts.length !== 1) fail(404, "Unknown chatbot action.");
         if (body.revision !== bot.revision) fail(409, "Settings changed elsewhere. Reload settings and try again.");
         const settings = botSettings(body, bot);
@@ -36,6 +46,8 @@ export async function POST(request, { params }) {
             .eq("id", id).eq("revision", bot.revision).select().maybeSingle();
         if (error) throw error;
         if (!data) fail(409, "Settings changed elsewhere. Reload settings and try again.");
+        // Saved AI answers follow the old instructions, so start over when they change.
+        if (data.prompt !== bot.prompt) await deleteCachedReplies(id, "all");
         return json(dashboardBot(data));
     } catch (error) {
         return errorResponse(error);
