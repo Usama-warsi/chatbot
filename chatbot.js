@@ -561,6 +561,42 @@ ${PROMPT}`,
         return div;
     }
 
+    // Turns addresses, emails and phone numbers in a message into links.
+    function linkTokens(text) {
+        const parts = [];
+        let last = 0;
+        const pattern = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)|([\w.%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})|\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|co|pk|dev|app|ai|me|info|biz|us|uk|in|ae|sa|ca|au|store|shop|online|site|tech)\b(?:\/[^\s<>"']*)?)|((?:\+|\b0)\d[\d\s().-]{7,18}\d)/gi;
+        for (const match of text.matchAll(pattern)) {
+            let [whole, label, markdownUrl, url, email, domain, phone] = match;
+            let href;
+            if (markdownUrl) href = markdownUrl;
+            else if (url || domain) {
+                // Keep sentence punctuation after an address out of the link.
+                const trail = (url || domain).match(/[.,;:!?)\]]+$/)?.[0] || "";
+                label = (url || domain).slice(0, (url || domain).length - trail.length);
+                whole = whole.slice(0, whole.length - trail.length);
+                href = /^https?:/i.test(label) ? label : "https://" + label;
+            } else if (email) {
+                label = email;
+                href = "mailto:" + email;
+            } else if (phone) {
+                const digits = phone.replace(/\D/g, "");
+                if (digits.length < 10 || digits.length > 15) continue;
+                label = phone;
+                href = "tel:" + (phone.trim().startsWith("+") ? "+" : "") + digits;
+            }
+            if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+            parts.push({ text: label, href });
+            last = match.index + whole.length;
+        }
+        if (last < text.length) parts.push({ text: text.slice(last) });
+        return parts;
+    }
+
+    function escapeHTML(value) {
+        return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
     function renderMessage(text, sender, isTyping) {
         const div = document.createElement("div");
         div.className = "ai-msg " + sender;
@@ -570,14 +606,13 @@ ${PROMPT}`,
         if (sender === "bot" && chatContainer.classList.contains("dark")) {
             div.classList.add("dark");
         }
-        // Convert markdown bold to HTML and preserve line breaks
-        const formatted = text
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color: inherit; text-decoration: underline;">$1</a>')  // [text](link)
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')  // Bold text
+        // Links for addresses, emails and phones, then markdown bold and line breaks
+        const formatted = linkTokens(String(text)).map(part => part.href
+            ? '<a href="' + escapeHTML(part.href) + '"' + (/^https?:/i.test(part.href) ? ' target="_blank" rel="noopener noreferrer"' : "") +
+                ' style="color: inherit; text-decoration: underline; overflow-wrap: anywhere;">' + escapeHTML(part.text) + "</a>"
+            : escapeHTML(part.text))
+            .join("")
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\n/g, "<br>");
         div.innerHTML = formatted;
         if (isTyping) {

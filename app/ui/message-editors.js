@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { IconButton } from "./client";
+import { IconButton, Linkified } from "./client";
 
 const GAPS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
 
@@ -168,7 +168,8 @@ export function QuickReplyEditor({ replies, onChange, onGenerate, canGenerate, b
 // Light formatting for AI answers: **bold** and "- " list lines, built as elements rather than HTML.
 function inline(text) {
     return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
-        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
+        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={index}>{part.slice(2, -2)}</strong>
+            : <Linkified key={index} text={part} />);
 }
 
 function Formatted({ text }) {

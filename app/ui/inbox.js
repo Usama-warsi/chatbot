@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ago, api, dateTime, Flag, IconButton, initials, Place, timeOnly, useChannel } from "./client";
+import { ago, api, dateTime, Flag, IconButton, initials, Linkified, Place, timeOnly, useChannel } from "./client";
 
 const views = [["open", "Open"], ["mine", "Mine"], ["unassigned", "Unassigned"], ["closed", "Closed"], ["all", "All"]];
 const roleNames = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Status", note: "Internal note" };
@@ -68,7 +68,7 @@ function Message({ message }) {
     return <article className={"bubble " + message.role}>
         <header><strong>{message.role === "note" ? "Note · " + (message.actor?.name || "Staff") : message.actor?.name || roleNames[message.role]}</strong>
             <time dateTime={message.at} title={dateTime.format(new Date(message.at))}>{timeOnly.format(new Date(message.at))}</time></header>
-        <p>{message.text}</p>
+        <p><Linkified text={message.text} /></p>
     </article>;
 }
 

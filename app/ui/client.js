@@ -187,6 +187,44 @@ export function TooltipLayer() {
     return tip && <div ref={box} className="tooltip" role="tooltip" aria-hidden="true">{tip.text}</div>;
 }
 
+// Turns addresses, emails and phone numbers in a message into links (same rules as the widget).
+export function linkTokens(text) {
+    const parts = [];
+    let last = 0;
+    const pattern = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)|([\w.%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})|\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|co|pk|dev|app|ai|me|info|biz|us|uk|in|ae|sa|ca|au|store|shop|online|site|tech)\b(?:\/[^\s<>"']*)?)|((?:\+|\b0)\d[\d\s().-]{7,18}\d)/gi;
+    for (const match of text.matchAll(pattern)) {
+        let [whole, label, markdownUrl, url, email, domain, phone] = match;
+        let href;
+        if (markdownUrl) href = markdownUrl;
+        else if (url || domain) {
+            // Keep sentence punctuation after an address out of the link.
+            const trail = (url || domain).match(/[.,;:!?)\]]+$/)?.[0] || "";
+            label = (url || domain).slice(0, (url || domain).length - trail.length);
+            whole = whole.slice(0, whole.length - trail.length);
+            href = /^https?:/i.test(label) ? label : "https://" + label;
+        } else if (email) {
+            label = email;
+            href = "mailto:" + email;
+        } else if (phone) {
+            const digits = phone.replace(/\D/g, "");
+            if (digits.length < 10 || digits.length > 15) continue;
+            label = phone;
+            href = "tel:" + (phone.trim().startsWith("+") ? "+" : "") + digits;
+        }
+        if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+        parts.push({ text: label, href });
+        last = match.index + whole.length;
+    }
+    if (last < text.length) parts.push({ text: text.slice(last) });
+    return parts;
+}
+
+export function Linkified({ text }) {
+    return linkTokens(text || "").map((part, index) => part.href
+        ? <a key={index} href={part.href} {...(/^https?:/i.test(part.href) && { target: "_blank", rel: "noopener noreferrer" })}>{part.text}</a>
+        : part.text);
+}
+
 const themes = [["light", "Light theme", "sun"], ["dark", "Dark theme", "moon"], ["system", "Use system theme", "monitor"]];
 
 // Light, dark or the device's setting; remembered in this browser.
