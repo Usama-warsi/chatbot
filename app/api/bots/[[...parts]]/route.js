@@ -1,9 +1,10 @@
+import { exportChats, exportFile, exportSettings, importedSettings } from "../../../../lib/bot-data";
 import { botSettings, dashboardBot, generateNudges, requireBot, wantsNudges } from "../../../../lib/bots";
 import { deleteCachedReplies, listCachedReplies } from "../../../../lib/reply-cache";
+import { checkSameOrigin, database, errorResponse, fail, json, readJson, requireCompany, requireStaff } from "../../../../lib/server";
 
 // Saving new AI instructions can wait for the AI to write the proactive messages.
 export const maxDuration = 90;
-import { checkSameOrigin, database, errorResponse, fail, json, readJson, requireCompany, requireStaff } from "../../../../lib/server";
 
 export async function GET(request, { params }) {
     try {
@@ -13,6 +14,14 @@ export async function GET(request, { params }) {
         if (parts.length === 2 && action === "cache") {
             await requireBot(user, id);
             return json({ answers: await listCachedReplies(id) });
+        }
+        if (parts.length === 2 && action === "export") {
+            const { bot } = await requireBot(user, id);
+            requireCompany(user, bot.company_id, true);
+            const part = new URL(request.url).searchParams.get("part");
+            if (part === "settings") return exportFile(bot, "settings", exportSettings(bot));
+            if (part === "chats") return exportFile(bot, "chats", await exportChats(bot));
+            fail(404, "Unknown export.");
         }
         if (parts.length !== 1) fail(404, "Chatbot not found.");
         const { bot } = await requireBot(user, id);
@@ -45,11 +54,12 @@ export async function POST(request, { params }) {
             await deleteCachedReplies(id, body.id);
             return json({ answers: await listCachedReplies(id) });
         }
-        if (parts.length !== 1) fail(404, "Unknown chatbot action.");
+        const importing = parts.length === 2 && action === "import";
+        if (parts.length !== 1 && !importing) fail(404, "Unknown chatbot action.");
         if (body.revision !== bot.revision) fail(409, "Settings changed elsewhere. Reload settings and try again.");
-        const settings = botSettings(body, bot);
+        const settings = importing ? importedSettings(body.file, bot) : botSettings(body, bot);
         let generated = false;
-        if (wantsNudges(settings, bot)) {
+        if (!importing && wantsNudges(settings, bot)) {
             try {
                 settings.nudges = await generateNudges({ ...bot, ...settings });
                 generated = true;

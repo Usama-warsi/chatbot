@@ -4,8 +4,13 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { api } from "./client";
 
+// Light lettering for dark backgrounds and dark lettering for light ones; CSS shows the one matching the theme.
 export function BrandLogo({ width = 152 }) {
-    return <Image className="brand-logo" src="/brand/logo-dark.png" alt="Cynn Studios" width={width} height={Math.round(width * 56 / 152)} priority />;
+    const height = Math.round(width * 56 / 152);
+    return <>
+        <Image className="brand-logo logo-dark" src="/brand/logo-dark.png" alt="Cynn Studios" width={width} height={height} priority />
+        <Image className="brand-logo logo-light" src="/brand/logo-light.png" alt="Cynn Studios" width={width} height={height} priority />
+    </>;
 }
 
 export default function Login({ onLogin }) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ago, api, dateTime, Flag, initials, Place, timeOnly, useChannel } from "./client";
+import { ago, api, dateTime, Flag, IconButton, initials, Place, timeOnly, useChannel } from "./client";
 
 const views = [["open", "Open"], ["mine", "Mine"], ["unassigned", "Unassigned"], ["closed", "Closed"], ["all", "All"]];
 const roleNames = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Status", note: "Internal note" };
@@ -70,6 +70,33 @@ function Message({ message }) {
             <time dateTime={message.at} title={dateTime.format(new Date(message.at))}>{timeOnly.format(new Date(message.at))}</time></header>
         <p>{message.text}</p>
     </article>;
+}
+
+// The whole conversation, internal notes included, as a plain text file for staff.
+function downloadTranscript(current) {
+    const visitor = current.visitor || {};
+    const details = [
+        ["Visitor", visitorName(visitor, current.id)], ["Email", visitor.email], ["Website", current.site],
+        ["Location", [visitor.city, visitor.region, visitor.country].filter(Boolean).join(", ")],
+        ["Device", [visitor.device, visitor.browser, visitor.os].filter(Boolean).join(" · ")], ["IP", visitor.ip],
+        ["Status", current.status], ["Rating", current.rating ? current.rating + " / 5" : ""]
+    ].filter(([, value]) => value).map(([label, value]) => label + ": " + value);
+    const lines = current.messages.map(message => {
+        const time = "[" + dateTime.format(new Date(message.at)) + "] ";
+        if (message.events?.length) {
+            return time + message.events.map(event => event.actor.name + (event.kind === "left" ? " left the chat" : " joined the chat")).join(", ");
+        }
+        if (message.role === "system") return time + message.text;
+        const name = message.role === "note" ? "Internal note · " + (message.actor?.name || "Staff") : message.actor?.name || roleNames[message.role];
+        return time + name + ": " + message.text;
+    });
+    const text = ["Chat transcript", ...details, "Downloaded: " + dateTime.format(new Date()), "", ...lines].join("\r\n") + "\r\n";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    link.download = "chat-" + visitorName(visitor, current.id).replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + "-" +
+        new Date().toISOString().slice(0, 10) + ".txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 function Composer({ current, busy, canned, act, onDraft }) {
@@ -343,6 +370,7 @@ export default function Inbox({ company, bots, me, members, canned, signal, focu
                         <button type="button" className="secondary" disabled={busy} onClick={() => act(current.status === "open" ? "close" : "reopen")}>
                             {current.status === "open" ? "Close" : "Reopen"}
                         </button>
+                        <IconButton icon="download" label="Download transcript" onClick={() => downloadTranscript(current)} />
                         <button type="button" className="icon-button" aria-pressed={showDetails} aria-label="Toggle visitor details"
                             onClick={() => setShowDetails(value => !value)}>ⓘ</button>
                     </div>

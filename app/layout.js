@@ -14,6 +14,12 @@ export const metadata = {
     icons: { icon: "/favicon-c.png" }
 };
 
+// Applies the saved theme before the first paint so the page never flashes the other palette.
+const themeScript = 'try{var t=localStorage.getItem("cynn-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}';
+
 export default function Layout({ children }) {
-    return <html lang="en" className={manrope.variable}><body>{children}</body></html>;
+    return <html lang="en" className={manrope.variable} suppressHydrationWarning>
+        <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+        <body>{children}</body>
+    </html>;
 }

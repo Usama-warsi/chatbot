@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, notify, playSound, readSetting, useChannel, writeSetting } from "./client";
+import { api, notify, playSound, readSetting, ThemeSwitch, useChannel, writeSetting } from "./client";
 import Inbox from "./inbox";
 import { BrandLogo } from "./login";
 import { Canned, Chatbots, Overview, Profile, Team, Visitors } from "./sections";
@@ -135,6 +135,7 @@ export default function Workspace({ session, onLogout }) {
                 {session.platform && <a className="nav-link" href="/admin"><span aria-hidden="true">★</span>Platform admin</a>}
             </nav>
             <div className="sidebar-footer">
+                <ThemeSwitch />
                 <div className="alert-settings">
                     <label className="toggle"><input type="checkbox" checked={sound} onChange={event => { setSound(event.target.checked); writeSetting("sound", event.target.checked); }} /> Sound alerts</label>
                     <label className="toggle"><input type="checkbox" checked={visitorSound} disabled={!sound} onChange={event => { setVisitorSound(event.target.checked); writeSetting("visitorSound", event.target.checked); }} /> Visitor arrival sound</label>

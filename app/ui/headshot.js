@@ -1,5 +1,7 @@
 "use client";
 
+import { IconButton } from "./client";
+
 // "cover" crops to a square headshot; "contain" keeps the whole image on a transparent square.
 export async function cropHeadshot(file, fit = "cover") {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
@@ -37,7 +39,7 @@ export function Headshot({ id, label, avatar, name, disabled, onChange, run, fit
                 event.target.value = "";
                 if (file) run(async () => onChange(await cropHeadshot(file, fit)));
             }} />
-            {avatar && <button type="button" className="secondary" disabled={disabled} onClick={() => onChange("")}>Remove</button>}
+            {avatar && <IconButton icon="trash" label="Remove image" danger disabled={disabled} onClick={() => onChange("")} />}
         </div>
     </div>;
 }

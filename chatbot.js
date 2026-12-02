@@ -467,7 +467,7 @@ ${PROMPT}`,
         <div id="ai-chat-header">
             <span id="ai-header-name">${AGENT_HTML}</span>
             <div style="display: flex; gap: 2px;">
-                <button id="ai-download" type="button" title="Download transcript" aria-label="Download transcript" hidden>⬇</button>
+                <button id="ai-download" type="button" title="Download transcript" aria-label="Download transcript" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg></button>
                 <button id="ai-mode-toggle">🌙</button>
             </div>
         </div>

@@ -97,6 +97,8 @@ With **Save AI answers and reuse them for repeated questions** on (the default),
 
 **Visitors → Last 30 days** lists everyone who opened a page with the chat, with location, device, visit count and a link to their chat. **View pages** shows each page they opened and roughly how long they stayed. A page is logged when the visitor opens a different page or returns after 30 minutes, not on every chat poll. Apply `202612020002_visitor_history.sql` before deploying this version.
 
+**Import & export** (chatbot settings) downloads the settings and the chats as separate JSON files. Settings files leave out webhook tokens. Importing a settings file into another chatbot copies its appearance, welcome and proactive messages, AI instructions, quick replies and icons, and keeps that chatbot's name, website origins and webhooks. Deleting a chatbot opens a confirmation that offers both downloads first, since deletion erases its chats, visitors and settings for good.
+
 On a VPS, run `npm run prod` to install locked dependencies, build, and start the app. If dependencies are installed, use `npm run build` followed by `npm start`. Point your reverse proxy at `127.0.0.1:3004`. Both development and production startup stop existing TCP listeners on port 3004, so reserve that port for Cynn Chat.
 
 On a Next.js host, use Route Handlers and `after()` support and allow a function duration of at least 120 seconds for `/api/chat`. The widget allows one pending AI request per conversation. Human-mode messages can be sent independently. Supabase retains transcripts and handoff state across restarts. A server restart can interrupt an AI request. Its pending state expires after roughly two minutes.

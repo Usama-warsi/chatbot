@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { ago, api, Place } from "./client";
+import { ago, api, IconButton, Place } from "./client";
 import BotSettings from "./bot-settings";
 import { Headshot } from "./headshot";
 
@@ -135,7 +135,7 @@ export function Chatbots({ overview, onChanged }) {
     const [tab, setTab] = useState("widget");
     const [name, setName] = useState("");
     const { busy, run, messages } = useRunner();
-    const tabs = [["widget", "Widget & embed"], ["ai", "AI & webhooks"], ["delete", "Delete"]];
+    const tabs = [["widget", "Widget & embed"], ["ai", "AI & webhooks"], ["data", "Import & export"], ["delete", "Delete"]];
 
     if (!manage) return <section className="panel"><p className="muted">Only owners and admins can change chatbot settings.</p></section>;
     return <div className="split-layout">
@@ -144,7 +144,7 @@ export function Chatbots({ overview, onChanged }) {
             <ul>{overview.bots.map(bot => <li key={bot.id}><button type="button" aria-pressed={bot.id === selected}
                 onClick={() => { setSelected(bot.id); setTab("widget"); }}>
                 <span className="bot-dot" style={{ background: bot.color }} aria-hidden="true">{bot.avatar ? <img src={bot.avatar} alt="" /> : bot.name[0]}</span>{bot.name}</button></li>)}</ul>
-            <form className="stack" onSubmit={event => {
+            {overview.canCreateBots ? <form className="stack" onSubmit={event => {
                 event.preventDefault();
                 run(async () => {
                     const bot = await api(`/api/companies/${overview.company.id}/bots`, { name });
@@ -156,7 +156,7 @@ export function Chatbots({ overview, onChanged }) {
                 <label htmlFor="new-bot">New chatbot</label>
                 <input id="new-bot" value={name} maxLength={80} required placeholder="e.g. Sales assistant" onChange={event => setName(event.target.value)} />
                 <button type="submit" disabled={busy}>Create chatbot</button>
-            </form>
+            </form> : <p className="hint">Need another chatbot? Contact your Cynn Studios administrator to add one.</p>}
             {messages}
         </aside>
         <div className="section-stack">
@@ -168,7 +168,8 @@ export function Chatbots({ overview, onChanged }) {
                 </div>
                 <BotSettings key={selected} id={selected} section={tab} api={api} onSaved={onChanged}
                     onDeleted={async () => { await onChanged(); setSelected(""); }} />
-            </> : <section className="panel"><p className="muted">Create a chatbot to get its embed code.</p></section>}
+            </> : <section className="panel"><p className="muted">{overview.canCreateBots ? "Create a chatbot to get its embed code."
+                : "No chatbot yet. Contact your Cynn Studios administrator to set one up."}</p></section>}
         </div>
     </div>;
 }
@@ -231,10 +232,10 @@ export function Team({ company, role, me }) {
                                 await load();
                             })} /> {bot.name}</label>)}{!data.bots.length && <span className="muted">No chatbots</span>}</div>
                             : <span className="muted">All chatbots</span>}</td>
-                        <td><button type="button" className="secondary small" disabled={busy || locked} onClick={() => {
+                        <td><IconButton icon="trash" label="Remove from team" danger disabled={busy || locked} onClick={() => {
                             if (!window.confirm(`Remove ${member.email} from the team?`)) return;
                             run(async () => { await api(path + "/update", { email: member.email, remove: true }); await load(); setNotice("Member removed."); });
-                        }}>Remove</button></td>
+                        }} /></td>
                     </tr>;
                 })}</tbody>
             </table></div>}
@@ -270,10 +271,10 @@ export function Canned({ company, replies, onChanged, manage }) {
             <ul className="canned-list">{replies.map(reply => <li key={reply.id}>
                 <div><strong>/{reply.shortcut}</strong><p>{reply.body}</p></div>
                 {manage && <div className="row-actions">
-                    <button type="button" className="secondary small" onClick={() => setForm(reply)}>Edit</button>
-                    <button type="button" className="secondary small" disabled={busy} onClick={() => run(async () => {
+                    <IconButton icon="edit" label="Edit reply" onClick={() => setForm(reply)} />
+                    <IconButton icon="trash" label="Delete reply" danger disabled={busy} onClick={() => run(async () => {
                         await api(path, { id: reply.id, remove: true }); await onChanged();
-                    })}>Delete</button></div>}
+                    })} /></div>}
             </li>)}</ul>
         </section>
     </div>;

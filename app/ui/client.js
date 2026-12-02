@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 export async function api(path, data) {
@@ -121,4 +121,47 @@ export function Place({ visitor, fallback = "Unknown" }) {
 
 export function initials(value) {
     return (value || "?").trim().slice(0, 1).toUpperCase();
+}
+
+const icons = {
+    trash: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
+    edit: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
+    download: "M12 3v12m0 0-5-5m5 5 5-5M4 19h16",
+    up: "M12 19V5m0 0-6 6m6-6 6 6",
+    down: "M12 5v14m0 0-6-6m6 6 6-6",
+    sun: "M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    moon: "M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.5 6.5 0 0 0 10 10z",
+    monitor: "M3 4h18v12H3zM8 20h8M12 16v4"
+};
+
+const themes = [["light", "Light theme", "sun"], ["dark", "Dark theme", "moon"], ["system", "Use system theme", "monitor"]];
+
+// Light, dark or the device's setting; remembered in this browser.
+export function ThemeSwitch() {
+    const [theme, setTheme] = useState("system");
+    useEffect(() => {
+        try { setTheme(localStorage.getItem("cynn-theme") || "system"); } catch {}
+    }, []);
+    function choose(value) {
+        setTheme(value);
+        try {
+            if (value === "system") localStorage.removeItem("cynn-theme");
+            else localStorage.setItem("cynn-theme", value);
+        } catch {}
+        if (value === "system") delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = value;
+    }
+    return <div className="theme-switch" role="group" aria-label="Theme">
+        {themes.map(([value, label, icon]) => <IconButton key={value} icon={icon} label={label} aria-pressed={theme === value}
+            onClick={() => choose(value)} />)}
+    </div>;
+}
+
+// Icon-only button: the label shows as a tooltip above it and is read by screen readers.
+export function IconButton({ icon, label, danger, className = "", ...props }) {
+    return <button type="button" {...props} aria-label={label} data-tip={label}
+        className={"icon-button tip" + (danger ? " danger-icon" : "") + (className ? " " + className : "")}>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+            strokeLinejoin="round" aria-hidden="true"><path d={icons[icon]} /></svg>
+    </button>;
 }

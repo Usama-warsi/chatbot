@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ago, api } from "../ui/client";
+import { ago, api, IconButton, ThemeSwitch } from "../ui/client";
 import { BrandLogo } from "../ui/login";
 import { useSession } from "../ui/session";
 
@@ -138,10 +138,10 @@ function CompanyDetail({ id, admin, onChanged, onClose }) {
                     <td>{member.role === "agent" ? (bots.filter(bot => member.bots.includes(bot.id)).map(bot => bot.name).join(", ") || <span className="muted">None assigned</span>)
                         : <span className="muted">All chatbots</span>}</td>
                     <td>{ago(member.created_at)}</td>
-                    {admin && <td><button type="button" className="secondary small" disabled={busy} onClick={() => {
+                    {admin && <td><IconButton icon="trash" label="Remove user" danger disabled={busy} onClick={() => {
                         if (!window.confirm(`Remove ${member.email} from ${company.name}?`)) return;
                         run(() => api(path + "/members/update", { email: member.email, remove: true }), "User removed.");
-                    }}>Remove</button></td>}
+                    }} /></td>}
                 </tr>)}</tbody>
             </table></div>}
         </section>
@@ -283,10 +283,10 @@ function Staff({ me, admin }) {
                                 <option value="admin">Admin</option>
                             </select>}</td>
                         <td>{item.locked ? <span className="muted">Server setting</span> : <>{item.added_by || "—"}<small>{item.created_at && ago(item.created_at)}</small></>}</td>
-                        {admin && <td>{!fixed && <button type="button" className="secondary small" disabled={busy} onClick={() => {
+                        {admin && <td>{!fixed && <IconButton icon="trash" label="Remove access" danger disabled={busy} onClick={() => {
                             if (!window.confirm(`Remove platform access for ${item.email}?`)) return;
                             run(() => api("/api/admin/staff/update", { email: item.email, remove: true }), "Access removed.");
-                        }}>Remove</button>}</td>}
+                        }} />}</td>}
                     </tr>;
                 })}</tbody>
             </table></div>}
@@ -327,6 +327,7 @@ function Admin({ session, onLogout }) {
                 {session.companies.length > 0 && <a className="nav-link" href="/dashboard"><span aria-hidden="true">✉</span>Company dashboard</a>}
             </nav>
             <div className="sidebar-footer">
+                <ThemeSwitch />
                 <div className="account">
                     <span className="account-email" title={session.email}>{session.email}</span>
                     <small className="muted">{roleLabels[session.platform]}</small>

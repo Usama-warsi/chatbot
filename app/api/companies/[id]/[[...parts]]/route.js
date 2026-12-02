@@ -1,6 +1,8 @@
 import { agentProfile, botName, listBots, saveAgentProfile } from "../../../../../lib/bots";
 import { companyStats, inviteMember, listCanned, listMembers, saveCanned, updateMember } from "../../../../../lib/companies";
-import { checkSameOrigin, companyTopic, database, errorResponse, fail, json, originOf, readJson, requireCompany, requireStaff } from "../../../../../lib/server";
+import {
+    checkSameOrigin, companyTopic, database, errorResponse, fail, json, originOf, readJson, requireCompany, requireStaff
+} from "../../../../../lib/server";
 import { visitorSummary } from "../../../../../lib/visitors";
 
 // Live visitors were seen in the last 90 seconds; history covers the last 30 days.
@@ -45,7 +47,7 @@ export async function GET(request, { params }) {
             return json({
                 company: { id: company.id, name: company.name, role: company.role },
                 topic: companyTopic(company.realtime_key),
-                bots, stats: await companyStats(bots.map(bot => bot.id))
+                bots, stats: await companyStats(bots.map(bot => bot.id)), canCreateBots: user.superAdmin
             });
         }
         if (section === "visitors") {
@@ -82,6 +84,8 @@ export async function POST(request, { params }) {
         }
         requireCompany(user, id, true);
         if (path === "bots") {
+            // Chatbots are set up by Cynn Studios; company owners ask a platform administrator.
+            if (!user.superAdmin) fail(403, "Only a Cynn Studios administrator can create chatbots. Contact your administrator to add one.");
             const { data, error } = await database().from("support_bots").insert({ name: botName(body.name), company_id: id })
                 .select("id,name").single();
             if (error) throw error;

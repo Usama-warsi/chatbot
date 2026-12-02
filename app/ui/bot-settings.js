@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { IconButton } from "./client";
 import { Headshot } from "./headshot";
+import { ProactiveEditor, QuickReplyEditor } from "./message-editors";
 
 export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [bot, setBot] = useState(null);
@@ -12,6 +14,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [notice, setNotice] = useState("");
     const [script, setScript] = useState("");
     const [answers, setAnswers] = useState(null);
+    const deleteDialog = useRef(null);
     const path = "/api/bots/" + id;
 
     useEffect(() => {
@@ -37,12 +40,6 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     function changeWebhook(key, fields) {
         update({ webhooks: bot.webhooks.map(hook => hook.id === key ? { ...hook, ...fields } : hook) });
     }
-    function changeNudge(key, fields) {
-        update({ nudges: bot.nudges.map(nudge => nudge.id === key ? { ...nudge, ...fields, auto: false } : nudge) });
-    }
-    function changeReply(key, fields) {
-        update({ quick_replies: bot.quick_replies.map(reply => reply.id === key ? { ...reply, ...fields } : reply) });
-    }
 
     async function run(action) {
         if (busy) return;
@@ -54,7 +51,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
 
     if (!bot) return <section className="thread bot-settings"><p role="status">{error || "Loading chatbot settings…"}</p></section>;
     return <section className="thread bot-settings">
-        {["widget", "ai"].includes(section) && <form onSubmit={event => {
+        {["widget", "ai"].includes(section) && <form onInvalidCapture={event => event.target.closest("details")?.setAttribute("open", "")} onSubmit={event => {
             event.preventDefault();
             run(async () => {
                 const updated = await api(path, { ...bot, origins: origins.split(/\r?\n/).map(line => line.trim()).filter(Boolean) });
@@ -84,41 +81,11 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <label className="inline-field"><input type="checkbox" checked={Boolean(bot.auto_open)}
                     onChange={event => update({ auto_open: event.target.checked })} /> Open the chat automatically on every page load</label>
                 <p className="hint">When off, the chat opens by itself only on a visitor's first visit.</p>
-                <div className="settings-heading">
-                    <h3>Proactive messages</h3>
-                    <button type="button" className="secondary" disabled={bot.nudges.length >= 10} onClick={() => update({
-                        nudges: [...bot.nudges, { id: crypto.randomUUID(), delay: bot.nudges.length ? 10 : 0, text: "" }]
-                    })}>Add message</button>
-                </div>
-                <div className="settings-heading">
-                    <p className="hint">Saving new AI instructions writes these messages for you, unless you have edited them.</p>
-                    <button type="button" className="secondary" disabled={!bot.prompt || !bot.active_webhook} onClick={() => run(async () => {
-                        const { nudges } = await api(path + "/nudges", {});
-                        update({ nudges });
-                        setNotice("Messages written from your saved AI instructions. Review them, then save.");
-                    })}>Generate from AI instructions</button>
-                </div>
-                <p className="hint">They replace the welcome message. The first appears as soon as the page loads, and each next one the given seconds after the previous, even while the visitor browses other pages, until they reply. They are saved in the chat with the visitor's first message and do not call the AI.</p>
-                {!bot.nudges.length && <button type="button" className="secondary" onClick={() => update({ nudges: [
-                    [0, "How can we help you today? 😊"],
-                    [10, "Welcome to " + bot.name + "! We'd love to tell you what we do."],
-                    [10, "Here's what we offer: [list your services]."],
-                    [20, "Which service are you interested in? Ask me anything about it."],
-                    [20, "🎉 Special offer: [describe your current offer]. Reply to claim it!"]
-                ].map(([delay, text]) => ({ id: crypto.randomUUID(), delay, text })) })}>Add suggested messages</button>}
-                {bot.nudges.map((nudge, index) => <fieldset key={nudge.id} className="hook">
-                    {index ? <>
-                    <label htmlFor={nudge.id + "-delay"}>Seconds after the previous message</label>
-                    <input id={nudge.id + "-delay"} type="number" min={0} max={3600} required value={nudge.delay}
-                        onChange={event => changeNudge(nudge.id, { delay: event.target.value === "" ? "" : Number(event.target.value) })} />
-                    </> : <p className="hint">Shown as soon as the page loads.</p>}
-                    <label htmlFor={nudge.id + "-text"}>Message{nudge.auto ? " (written by AI)" : ""}</label>
-                    <textarea id={nudge.id + "-text"} rows={3} maxLength={500} required value={nudge.text}
-                        onChange={event => changeNudge(nudge.id, { text: event.target.value })} />
-                    <button type="button" className="secondary" onClick={() => update({
-                        nudges: bot.nudges.filter(item => item.id !== nudge.id)
-                    })}>Remove message</button>
-                </fieldset>)}
+                <ProactiveEditor bot={bot} busy={busy} onChange={nudges => update({ nudges })} onGenerate={() => run(async () => {
+                    const { nudges } = await api(path + "/nudges", {});
+                    update({ nudges });
+                    setNotice("Messages written from your saved AI instructions. Review them, then save.");
+                })} />
                 </>}
                 {section === "ai" && <>
                 <h2>AI configuration</h2>
@@ -142,10 +109,10 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                         onChange={event => changeWebhook(hook.id, { token: event.target.value })} />
                     {hook.hasToken && <label className="inline-field"><input type="checkbox" checked={Boolean(hook.clearToken)}
                         onChange={event => changeWebhook(hook.id, { clearToken: event.target.checked })} /> Remove saved token</label>}
-                    <button type="button" className="secondary" onClick={() => update({
+                    <IconButton icon="trash" label="Remove webhook" danger onClick={() => update({
                         webhooks: bot.webhooks.filter(item => item.id !== hook.id),
                         active_webhook: bot.active_webhook === hook.id ? null : bot.active_webhook
-                    })}>Remove webhook</button>
+                    })} />
                 </fieldset>)}
                 <label className="inline-field"><input type="checkbox" checked={Boolean(bot.cache_replies)}
                     onChange={event => update({ cache_replies: event.target.checked })} /> Save AI answers and reuse them for repeated questions</label>
@@ -155,28 +122,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                     <option value="">AI disabled</option>
                     {bot.webhooks.map(hook => <option key={hook.id} value={hook.id}>{hook.name || "New webhook"}</option>)}
                 </select>
-                <div className="settings-heading">
-                    <h3>Quick replies</h3>
-                    <button type="button" className="secondary" disabled={bot.quick_replies.length >= 30} onClick={() => update({
-                        quick_replies: [...bot.quick_replies, { id: crypto.randomUUID(), label: "", keywords: [], answer: "" }]
-                    })}>Add quick reply</button>
-                </div>
-                <p className="hint">Shown as buttons in the chat. A matching button or keyword is answered with your saved text, without calling the AI webhook.</p>
-                {bot.quick_replies.map(reply => <fieldset key={reply.id} className="hook">
-                    <label htmlFor={reply.id + "-label"}>Button text</label>
-                    <input id={reply.id + "-label"} value={reply.label} maxLength={60} required placeholder="Pricing"
-                        onChange={event => changeReply(reply.id, { label: event.target.value })} />
-                    <label htmlFor={reply.id + "-keywords"}>Keywords, separated by commas</label>
-                    <input id={reply.id + "-keywords"} placeholder="price, prices, cost, rates"
-                        value={Array.isArray(reply.keywords) ? reply.keywords.join(", ") : reply.keywords}
-                        onChange={event => changeReply(reply.id, { keywords: event.target.value })} />
-                    <label htmlFor={reply.id + "-answer"}>Answer</label>
-                    <textarea id={reply.id + "-answer"} rows={4} value={reply.answer} maxLength={4000} required
-                        onChange={event => changeReply(reply.id, { answer: event.target.value })} />
-                    <button type="button" className="secondary" onClick={() => update({
-                        quick_replies: bot.quick_replies.filter(item => item.id !== reply.id)
-                    })}>Remove quick reply</button>
-                </fieldset>)}
+                <QuickReplyEditor replies={bot.quick_replies} onChange={quick_replies => update({ quick_replies })} />
                 </>}
                 <div className="settings-footer"><button type="submit">Save settings</button></div>
             </fieldset>
@@ -190,12 +136,12 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 })}>Clear all</button>}
             </div>
             {!answers.length && <p className="hint">No saved answers yet. They appear here after the AI answers visitors' questions.</p>}
-            {answers.map(answer => <fieldset key={answer.id} className="hook">
+            {answers.map(answer => <fieldset key={answer.id} className="hook saved-answer">
                 <p><strong>{answer.question}</strong> · used {answer.hits} {answer.hits === 1 ? "time" : "times"}</p>
                 <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{answer.answer.length > 400 ? answer.answer.slice(0, 400) + "…" : answer.answer}</p>
-                <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
+                <IconButton icon="trash" label="Delete saved answer" danger disabled={busy} onClick={() => run(async () => {
                     setAnswers((await api(path + "/cache", { id: answer.id })).answers);
-                })}>Delete</button>
+                })} />
             </fieldset>)}
         </div>}
         {section === "widget" && <div className="embed-settings">
@@ -209,19 +155,64 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
             <textarea id="embed-code" aria-label="Embed code" readOnly rows={3} value={script} onFocus={event => event.target.select()} />
             <p className="hint">Paste this before the closing <code>&lt;/body&gt;</code> tag, then add the website origin above.</p>
         </div>}
-        {section === "delete" && <form className="danger-zone" onSubmit={event => {
-            event.preventDefault();
-            run(async () => {
-                await api(path + "/delete", { confirm });
-                onDeleted();
-            });
-        }}>
+        {section === "data" && <div className="data-settings">
+            <h2>Export</h2>
+            <p className="hint">Download a copy at any time. Settings and chats are separate files.</p>
+            <div className="data-actions">
+                <a className="button-link secondary" href={path + "/export?part=settings"} download>Export settings</a>
+                <a className="button-link secondary" href={path + "/export?part=chats"} download>Export chats & visitors</a>
+            </div>
+            <p className="hint">Settings: appearance, welcome and proactive messages, AI instructions, quick replies and icons. Webhook tokens are never included.
+                Chats: every conversation with its messages and internal notes, plus visitor details and the pages they opened.</p>
+            <h2>Import settings</h2>
+            <p className="hint">Copy another chatbot's settings into <strong>{bot.name}</strong>. Its name, website origins and webhooks stay as they are.</p>
+            <label htmlFor="import-settings">Settings file (.json)</label>
+            <input id="import-settings" type="file" accept="application/json,.json" disabled={busy} onChange={event => {
+                const file = event.target.files[0];
+                event.target.value = "";
+                if (!file) return;
+                run(async () => {
+                    let data;
+                    try { data = JSON.parse(await file.text()); } catch { throw new Error("This file is not valid JSON."); }
+                    if (!window.confirm(`Replace the appearance, instructions, quick replies and proactive messages of ${bot.name} with the settings from ${data.chatbot || "this file"}?`)) return;
+                    const updated = await api(path + "/import", { revision: bot.revision, file: data });
+                    update(updated);
+                    onSaved(updated);
+                    setNotice("Settings imported from " + (data.chatbot || "the file") + ".");
+                });
+            }} />
+        </div>}
+        {section === "delete" && <div className="danger-zone">
             <h2>Delete chatbot</h2>
             <p>This permanently deletes <strong>{bot.name}</strong>, its conversations and visitor history. Websites using its embed code stop showing the chat.</p>
-            <label htmlFor="delete-confirm">Type the chatbot name to confirm</label>
-            <input id="delete-confirm" value={confirm} onChange={event => setConfirm(event.target.value)} autoComplete="off" />
-            <div className="settings-footer"><button type="submit" className="danger" disabled={busy || confirm !== bot.name}>Delete chatbot</button></div>
-        </form>}
+            <div className="settings-footer"><button type="button" className="danger" onClick={() => { setConfirm(""); deleteDialog.current.showModal(); }}>Delete chatbot</button></div>
+        </div>}
+        <dialog ref={deleteDialog} className="modal" aria-labelledby="delete-title">
+            <form method="dialog" onSubmit={event => {
+                if (event.nativeEvent.submitter?.value !== "delete") return;
+                event.preventDefault();
+                run(async () => {
+                    await api(path + "/delete", { confirm });
+                    deleteDialog.current.close();
+                    onDeleted();
+                });
+            }}>
+                <h2 id="delete-title">Delete {bot.name}?</h2>
+                <p className="modal-warning">Deleting can't be undone. Every conversation, message, internal note, visitor and setting of this chatbot is erased and cannot be recovered.</p>
+                <p>Download what you want to keep first:</p>
+                <div className="data-actions">
+                    <a className="button-link secondary" href={path + "/export?part=chats"} download>Download chats & visitors</a>
+                    <a className="button-link secondary" href={path + "/export?part=settings"} download>Download settings</a>
+                </div>
+                <label htmlFor="delete-confirm">Type <strong>{bot.name}</strong> to confirm</label>
+                <input id="delete-confirm" value={confirm} onChange={event => setConfirm(event.target.value)} autoComplete="off" />
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <div className="modal-actions">
+                    <button type="submit" value="cancel" className="secondary" formNoValidate>Cancel</button>
+                    <button type="submit" value="delete" className="danger" disabled={busy || confirm !== bot.name}>Delete permanently</button>
+                </div>
+            </form>
+        </dialog>
         {notice && <p className="form-notice" role="status">{notice}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
     </section>;
