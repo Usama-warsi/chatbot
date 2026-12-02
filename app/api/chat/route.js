@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { matchQuickReply, readBot, webhookURL } from "../../../lib/bots";
+import { askAI, introMessages, matchQuickReply, readBot } from "../../../lib/bots";
 import {
     broadcast, chatAction, chatResult, companyTopic, conversationTopic, database, errorResponse, fail, json,
     messageFields, originOf, readJson, uuid, visitorKey
@@ -43,26 +43,7 @@ async function reply(conversation, fields, site, bot, key) {
         if (error) throw error;
         if (!context.allowed) return;
         history = context.history;
-        const webhook = bot.webhooks.find(hook => hook.id === bot.active_webhook);
-        if (!webhook) throw new Error("No active webhook");
-        const endpoint = webhookURL(webhook.url);
-        const response = await fetch(endpoint, {
-            method: "POST",
-            redirect: "error",
-            signal: AbortSignal.timeout(95000),
-            headers: {
-                "Content-Type": "application/json",
-                ...(webhook.token && { Authorization: "Bearer " + webhook.token })
-            },
-            body: JSON.stringify({
-                message: fields.content, sessionId: conversation, domain: site,
-                history: context.history,
-                prompt: bot.prompt || `Your name is ${bot.name}. Help visitors with their questions.`
-            })
-        });
-        if (!response.ok) throw new Error("Webhook HTTP " + response.status);
-        output = (await response.json())?.output?.trim();
-        if (!output) throw new Error("Empty webhook output");
+        output = await askAI(bot, { message: fields.content, sessionId: conversation, domain: site, history });
     } catch (error) {
         console.error("AI reply failed:", error.code || error.message);
         await chatAction("ai_error", { ...args, content: "The AI couldn't reply. Please try again or wait for support." });
@@ -106,7 +87,8 @@ async function handle(request) {
         if (request.method === "GET" && params.get("settings") === "1") {
             return json({
                 agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar, launcher: bot.launcher_icon,
-                autoOpen: bot.auto_open ? "always" : false, quickReplies: bot.quick_replies.map(reply => reply.label),
+                autoOpen: bot.auto_open ? "always" : undefined, quickReplies: bot.quick_replies.map(reply => reply.label),
+                nudges: bot.nudges,
                 realtime: { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_PUBLISHABLE_KEY }
             }, 200, headers);
         }
@@ -124,7 +106,8 @@ async function handle(request) {
         const site = new URL(request.headers.get("origin") || originOf(request)).host;
         const action = fields.message_id ? "visitor" : "read_visitor";
         const { data, error } = await database().rpc("support_bot_visitor", {
-            bot_id: bot.id, visitor_key: key, ...fields, site_name: site, action, use_ai: useAI
+            bot_id: bot.id, visitor_key: key, ...fields, site_name: site, action, use_ai: useAI,
+            ...(fields.message_id && { intro: introMessages(bot, body.intro) })
         });
         if (error) throw error;
         const { dispatchId, dispatchSite, ...snapshot } = chatResult(data);

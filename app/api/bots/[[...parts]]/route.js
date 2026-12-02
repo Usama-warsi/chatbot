@@ -1,5 +1,8 @@
-import { botSettings, dashboardBot, requireBot } from "../../../../lib/bots";
+import { botSettings, dashboardBot, generateNudges, requireBot, wantsNudges } from "../../../../lib/bots";
 import { deleteCachedReplies, listCachedReplies } from "../../../../lib/reply-cache";
+
+// Saving new AI instructions can wait for the AI to write the proactive messages.
+export const maxDuration = 90;
 import { checkSameOrigin, database, errorResponse, fail, json, readJson, requireCompany, requireStaff } from "../../../../lib/server";
 
 export async function GET(request, { params }) {
@@ -35,6 +38,9 @@ export async function POST(request, { params }) {
             if (error) throw error;
             return json({ deleted: true });
         }
+        if (parts.length === 2 && action === "nudges") {
+            return json({ nudges: await generateNudges(bot) });
+        }
         if (parts.length === 2 && action === "cache") {
             await deleteCachedReplies(id, body.id);
             return json({ answers: await listCachedReplies(id) });
@@ -42,13 +48,20 @@ export async function POST(request, { params }) {
         if (parts.length !== 1) fail(404, "Unknown chatbot action.");
         if (body.revision !== bot.revision) fail(409, "Settings changed elsewhere. Reload settings and try again.");
         const settings = botSettings(body, bot);
+        let generated = false;
+        if (wantsNudges(settings, bot)) {
+            try {
+                settings.nudges = await generateNudges({ ...bot, ...settings });
+                generated = true;
+            } catch {}
+        }
         const { data, error } = await db.from("support_bots").update({ ...settings, revision: bot.revision + 1 })
             .eq("id", id).eq("revision", bot.revision).select().maybeSingle();
         if (error) throw error;
         if (!data) fail(409, "Settings changed elsewhere. Reload settings and try again.");
         // Saved AI answers follow the old instructions, so start over when they change.
         if (data.prompt !== bot.prompt) await deleteCachedReplies(id, "all");
-        return json(dashboardBot(data));
+        return json({ ...dashboardBot(data), generated });
     } catch (error) {
         return errorResponse(error);
     }

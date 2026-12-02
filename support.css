@@ -346,3 +346,5 @@ button.stat-card:disabled { opacity: 1; }
 .flag { display: inline-block; vertical-align: middle; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px #ffffff22; }
 .place { display: inline-flex; align-items: center; gap: .45rem; }
 .avatar .flag { border-radius: 3px; }
+.page-log { margin: 0; padding-left: 1.2rem; display: grid; gap: .45rem; max-height: 22rem; overflow-y: auto; }
+.page-log a { overflow-wrap: anywhere; }

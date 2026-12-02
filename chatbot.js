@@ -781,6 +781,55 @@ ${PROMPT}`,
             quick.appendChild(button);
         }
         $("ai-chat-footer").before(quick);
+
+        // Proactive messages appear once the visitor has spent each delay on the website, across
+        // page loads, until they write. They are saved with the visitor's first message.
+        const NUDGES = Array.isArray(cfg.nudges) ? cfg.nudges : [];
+        const nudgeKey = "ai_nudges_" + cfg.chatbotId + "_" + session;
+        const introBubbles = [];
+        const nudgeTimers = [];
+        let visit;
+        try { visit = JSON.parse(localStorage.getItem(nudgeKey) || "null"); } catch (e) {}
+        if (typeof visit?.start !== "number" || !Array.isArray(visit.shown)) visit = { start: Date.now(), shown: [] };
+        function saveVisit() {
+            try { localStorage.setItem(nudgeKey, JSON.stringify(visit)); } catch (e) {}
+        }
+        function showNudge(nudge, notify) {
+            const text = String(nudge.text).replace(/\{agent\}/g, AGENT);
+            const bubble = renderMessage(text, "bot", false);
+            introBubbles.push(bubble);
+            chatBody.appendChild(bubble);
+            chatBody.scrollTop = chatBody.scrollHeight;
+            if (notify && chatContainer.style.display !== "flex") {
+                hasUnreadMessage = true;
+                $("ai-notif-name").textContent = AGENT;
+                $("ai-notif-text").textContent = text.slice(0, 60) + (text.length > 60 ? "…" : "");
+                notification.style.display = "block";
+            }
+        }
+        function startNudges() {
+            saveVisit();
+            for (const item of visit.shown) {
+                const nudge = NUDGES.find(entry => entry.id === item.id);
+                if (nudge) showNudge(nudge, false);
+            }
+            for (const nudge of NUDGES) {
+                if (visit.shown.some(item => item.id === nudge.id)) continue;
+                const wait = visit.start + nudge.delay * 1000 - Date.now();
+                // Skip messages that fell due while the visitor was away from the website.
+                if (wait < -30000) continue;
+                nudgeTimers.push(setTimeout(() => {
+                    if (revision !== 0 || sending) return;
+                    visit.shown.push({ id: nudge.id, at: new Date().toISOString() });
+                    saveVisit();
+                    showNudge(nudge, true);
+                }, Math.max(0, wait)));
+            }
+        }
+        function stopNudges() {
+            nudgeTimers.forEach(clearTimeout);
+            try { localStorage.removeItem(nudgeKey); } catch (e) {}
+        }
         const assistant = { name: AGENT, avatar: ICON };
         const defaultAgent = { name: "Support agent" };
 
@@ -955,6 +1004,7 @@ ${PROMPT}`,
             if (chat.revision === 0 && revision === -1) {
                 greeting = renderMessage(GREETING, "bot", false);
                 chatBody.appendChild(greeting);
+                startNudges();
                 if (AUTO_OPEN && !getCookie("ai_support_greeted_" + cfg.chatbotId)) opened = true;
                 setCookie("ai_support_greeted_" + cfg.chatbotId, "1", 30);
             }
@@ -973,6 +1023,7 @@ ${PROMPT}`,
             if (status.textContent !== statusText) status.textContent = statusText;
             if (chat.messages.length > shown) {
                 greeting?.remove();
+                introBubbles.forEach(bubble => bubble.remove());
                 typing?.remove();
                 for (const message of chat.messages.slice(shown)) {
                     showMessage(message);
@@ -1018,9 +1069,12 @@ ${PROMPT}`,
             setCookie(cookie, session, SESSION_DAYS);
             sendBtn.disabled = true;
             retry = retry?.text === text ? retry : { text, id: crypto.randomUUID() };
+            // A new chat starts with the greeting and the proactive messages the visitor saw.
+            const intro = revision === 0 && [{ id: "greeting", at: new Date(visit.start).toISOString() }, ...visit.shown];
             try {
-                show(await request(retry));
+                show(await request(intro ? { ...retry, intro } : retry));
                 retry = undefined;
+                if (intro) stopNudges();
                 if (chatInput.value.trim() === text) chatInput.value = "";
             } catch (error) {
                 const message = error.confirmed ? error.message : "Message delivery could not be confirmed. Press Send to retry.";

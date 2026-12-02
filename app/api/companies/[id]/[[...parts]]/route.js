@@ -3,12 +3,13 @@ import { companyStats, inviteMember, listCanned, listMembers, saveCanned, update
 import { checkSameOrigin, companyTopic, database, errorResponse, fail, json, originOf, readJson, requireCompany, requireStaff } from "../../../../../lib/server";
 import { visitorSummary } from "../../../../../lib/visitors";
 
-async function onlineVisitors(botIds) {
+// Live visitors were seen in the last 90 seconds; history covers the last 30 days.
+async function listVisitors(botIds, history) {
     if (!botIds.length) return [];
     const db = database();
     const { data, error } = await db.from("support_visitors").select("visitor_key,bot_id,info,name,email,first_seen,last_seen,visits")
-        .in("bot_id", botIds).gte("last_seen", new Date(Date.now() - 90000).toISOString())
-        .order("last_seen", { ascending: false }).limit(200);
+        .in("bot_id", botIds).gte("last_seen", new Date(Date.now() - (history ? 30 * 864e5 : 90000)).toISOString())
+        .order("last_seen", { ascending: false }).limit(history ? 300 : 200);
     if (error) throw error;
     if (!data.length) return [];
     const { data: chats, error: chatError } = await db.from("support_conversations").select("id,visitor_key,status")
@@ -17,8 +18,19 @@ async function onlineVisitors(botIds) {
     const now = Date.now();
     return data.map(visitor => {
         const chat = chats.find(item => item.visitor_key === visitor.visitor_key);
-        return { bot: visitor.bot_id, conversation: chat?.id || null, status: chat?.status || null, ...visitorSummary(visitor, now) };
+        return {
+            key: visitor.visitor_key, bot: visitor.bot_id, conversation: chat?.id || null, status: chat?.status || null,
+            ...visitorSummary(visitor, now)
+        };
     });
+}
+
+async function pageViews(botIds, key) {
+    if (!botIds.length) return [];
+    const { data, error } = await database().from("support_page_views").select("url,title,at")
+        .eq("visitor_key", key).in("bot_id", botIds).order("at", { ascending: false }).limit(500);
+    if (error) throw error;
+    return data;
 }
 
 export async function GET(request, { params }) {
@@ -27,7 +39,7 @@ export async function GET(request, { params }) {
         const { id, parts = [] } = await params;
         const company = requireCompany(user, id);
         const [section] = parts;
-        if (parts.length > 1) fail(404, "Not found.");
+        if (parts.length > 1 && !(section === "visitors" && parts.length === 2)) fail(404, "Not found.");
         if (!section) {
             const bots = await listBots(user, id);
             return json({
@@ -36,7 +48,11 @@ export async function GET(request, { params }) {
                 bots, stats: await companyStats(bots.map(bot => bot.id))
             });
         }
-        if (section === "visitors") return json({ visitors: await onlineVisitors((await listBots(user, id)).map(bot => bot.id)) });
+        if (section === "visitors") {
+            const botIds = (await listBots(user, id)).map(bot => bot.id);
+            if (parts[1]) return json({ pages: await pageViews(botIds, parts[1]) });
+            return json({ visitors: await listVisitors(botIds, new URL(request.url).searchParams.get("range") === "history") });
+        }
         if (section === "canned") return json({ replies: await listCanned(id) });
         if (section === "profile") {
             const [bot] = await listBots(user, id);

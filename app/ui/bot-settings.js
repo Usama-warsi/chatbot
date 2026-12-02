@@ -37,6 +37,9 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     function changeWebhook(key, fields) {
         update({ webhooks: bot.webhooks.map(hook => hook.id === key ? { ...hook, ...fields } : hook) });
     }
+    function changeNudge(key, fields) {
+        update({ nudges: bot.nudges.map(nudge => nudge.id === key ? { ...nudge, ...fields, auto: false } : nudge) });
+    }
     function changeReply(key, fields) {
         update({ quick_replies: bot.quick_replies.map(reply => reply.id === key ? { ...reply, ...fields } : reply) });
     }
@@ -58,7 +61,8 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 update(updated);
                 onSaved(updated);
                 if (section === "ai") setAnswers((await api(path + "/cache")).answers);
-                setNotice("Settings saved.");
+                setNotice(updated.generated ? "Settings saved. Proactive messages were written from your AI instructions."
+                    : "Settings saved.");
             });
         }}>
             <fieldset disabled={busy}>
@@ -80,6 +84,39 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <label className="inline-field"><input type="checkbox" checked={Boolean(bot.auto_open)}
                     onChange={event => update({ auto_open: event.target.checked })} /> Open the chat automatically on every page load</label>
                 <p className="hint">When off, the chat opens by itself only on a visitor's first visit.</p>
+                <div className="settings-heading">
+                    <h3>Proactive messages</h3>
+                    <button type="button" className="secondary" disabled={bot.nudges.length >= 10} onClick={() => update({
+                        nudges: [...bot.nudges, { id: crypto.randomUUID(), delay: (bot.nudges.at(-1)?.delay || 0) + 10, text: "" }]
+                    })}>Add message</button>
+                </div>
+                <div className="settings-heading">
+                    <p className="hint">Saving new AI instructions writes these messages for you, unless you have edited them.</p>
+                    <button type="button" className="secondary" disabled={!bot.prompt || !bot.active_webhook} onClick={() => run(async () => {
+                        const { nudges } = await api(path + "/nudges", {});
+                        update({ nudges });
+                        setNotice("Messages written from your saved AI instructions. Review them, then save.");
+                    })}>Generate from AI instructions</button>
+                </div>
+                <p className="hint">Sent after the visitor has been on your website for the given time, even while they browse other pages, until they reply. They are saved in the chat with the visitor's first message. These messages do not use the AI.</p>
+                {!bot.nudges.length && <button type="button" className="secondary" onClick={() => update({ nudges: [
+                    [5, "How can we help you today? 😊"],
+                    [10, "Welcome to " + bot.name + "! We'd love to tell you what we do."],
+                    [20, "Here's what we offer: [list your services]."],
+                    [40, "Which service are you interested in? Ask me anything about it."],
+                    [60, "🎉 Special offer: [describe your current offer]. Reply to claim it!"]
+                ].map(([delay, text]) => ({ id: crypto.randomUUID(), delay, text })) })}>Add suggested messages</button>}
+                {bot.nudges.map(nudge => <fieldset key={nudge.id} className="hook">
+                    <label htmlFor={nudge.id + "-delay"}>Send after (seconds on the website)</label>
+                    <input id={nudge.id + "-delay"} type="number" min={1} max={3600} required value={nudge.delay}
+                        onChange={event => changeNudge(nudge.id, { delay: event.target.value === "" ? "" : Number(event.target.value) })} />
+                    <label htmlFor={nudge.id + "-text"}>Message{nudge.auto ? " (written by AI)" : ""}</label>
+                    <textarea id={nudge.id + "-text"} rows={3} maxLength={500} required value={nudge.text}
+                        onChange={event => changeNudge(nudge.id, { text: event.target.value })} />
+                    <button type="button" className="secondary" onClick={() => update({
+                        nudges: bot.nudges.filter(item => item.id !== nudge.id)
+                    })}>Remove message</button>
+                </fieldset>)}
                 </>}
                 {section === "ai" && <>
                 <h2>AI configuration</h2>

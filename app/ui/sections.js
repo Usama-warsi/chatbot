@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { ago, api, Place } from "./client";
 import BotSettings from "./bot-settings";
 import { Headshot } from "./headshot";
@@ -53,39 +53,78 @@ export function Overview({ overview, onOpen }) {
     </div>;
 }
 
+function host(value) {
+    try { return new URL(value).host; } catch { return ""; }
+}
+
+// Pages one visitor opened, newest first, with how long they stayed before the next page.
+function PageLog({ company, visitor }) {
+    const [pages, setPages] = useState(null);
+    const [error, setError] = useState("");
+    useEffect(() => {
+        api(`/api/companies/${company}/visitors/${encodeURIComponent(visitor.key)}`)
+            .then(result => setPages(result.pages)).catch(problem => setError(problem.message));
+    }, [company, visitor.key]);
+    if (error) return <p className="form-error" role="alert">{error}</p>;
+    if (!pages) return <p className="muted" role="status">Loading pages…</p>;
+    if (!pages.length) return <p className="muted">No pages recorded yet.</p>;
+    return <ol className="page-log">{pages.map((page, index) => {
+        const next = index ? new Date(pages[index - 1].at) : new Date(visitor.lastSeen);
+        const minutes = Math.round((next - new Date(page.at)) / 60000);
+        return <li key={index}>
+            <a href={page.url} target="_blank" rel="noopener noreferrer">{page.title || page.url}</a>
+            <small>{new Date(page.at).toLocaleString()}{minutes > 0 ? ` · ${minutes} min` : ""}</small>
+        </li>;
+    })}</ol>;
+}
+
 export function Visitors({ company, bots, signal, onOpenChat }) {
+    const [range, setRange] = useState("live");
     const [visitors, setVisitors] = useState(null);
+    const [open, setOpen] = useState("");
     const [error, setError] = useState("");
     const [, setNow] = useState(0);
-    const load = useCallback(() => api(`/api/companies/${company}/visitors`).then(result => {
+    const history = range === "history";
+    const load = useCallback(() => api(`/api/companies/${company}/visitors${history ? "?range=history" : ""}`).then(result => {
         setVisitors(result.visitors); setError("");
-    }).catch(problem => setError(problem.message)), [company]);
+    }).catch(problem => setError(problem.message)), [company, history]);
     useEffect(() => {
+        setVisitors(null);
         load();
-        const timer = setInterval(() => { load(); setNow(Date.now()); }, 15000);
+        const timer = setInterval(() => { load(); setNow(Date.now()); }, history ? 60000 : 15000);
         return () => clearInterval(timer);
-    }, [load]);
+    }, [load, history]);
     useEffect(() => { if (signal) load(); }, [signal, load]);
 
     return <section className="panel">
-        <div className="panel-head"><h2>Live visitors <span className="count-badge">{visitors?.length ?? "…"}</span></h2>
-            <small className="muted">Updates automatically. A sound plays when someone arrives.</small></div>
+        <div className="panel-head"><h2>{history ? "Visitor history" : "Live visitors"} <span className="count-badge">{visitors?.length ?? "…"}</span></h2>
+            <div className="segmented" role="tablist" aria-label="Visitor views">
+                {[["live", "Live now"], ["history", "Last 30 days"]].map(([value, label]) => <button key={value} type="button" role="tab"
+                    aria-selected={range === value} onClick={() => { setRange(value); setOpen(""); }}>{label}</button>)}
+            </div></div>
+        <small className="muted">{history ? "Everyone who opened a page with your chat in the last 30 days." : "Updates automatically. A sound plays when someone arrives."}</small>
         {error && <p className="form-error" role="alert">{error}</p>}
-        {visitors && !visitors.length && <p className="muted empty-state">Nobody is on your websites right now.</p>}
+        {visitors && !visitors.length && <p className="muted empty-state">{history ? "No visitors in the last 30 days." : "Nobody is on your websites right now."}</p>}
         {visitors?.length > 0 && <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Visitor</th><th>Location</th><th>Current page</th><th>Device</th><th>On site</th><th>Chat</th></tr></thead>
-            <tbody>{visitors.map((visitor, index) => <tr key={index}>
+            <thead><tr><th>Visitor</th><th>Location</th><th>{history ? "Last page" : "Current page"}</th><th>Device</th>
+                <th>{history ? "Last seen" : "On site"}</th><th>Pages</th><th>Chat</th></tr></thead>
+            <tbody>{visitors.map((visitor, index) => <Fragment key={visitor.key}><tr>
                 <td><strong>{visitor.name || "Visitor " + (index + 1)}</strong>
-                    <small>{visitor.ip}{visitor.visits > 1 ? ` · visit ${visitor.visits}` : ""}</small></td>
+                    <small>{visitor.ip}{visitor.visits > 1 ? ` · visit ${visitor.visits}` : ""}{history && visitor.online ? " · online" : ""}</small></td>
                 <td><Place visitor={visitor} /></td>
                 <td className="page-cell">{visitor.url ? <a href={visitor.url} target="_blank" rel="noopener noreferrer">{visitor.title || visitor.url}</a> : "—"}
-                    {visitor.referrer && <small>from {(() => { try { return new URL(visitor.referrer).host; } catch { return ""; } })()}</small>}
+                    {visitor.referrer && <small>from {host(visitor.referrer)}</small>}
                     {bots.length > 1 && <small>{bots.find(bot => bot.id === visitor.bot)?.name}</small>}</td>
                 <td>{[visitor.device, visitor.browser, visitor.os].filter(Boolean).join(" · ")}</td>
-                <td>{ago(visitor.firstSeen).replace(" ago", "")}</td>
+                <td>{history ? ago(visitor.lastSeen) : ago(visitor.firstSeen).replace(" ago", "")}
+                    {history && <small>first {new Date(visitor.firstSeen).toLocaleDateString()}</small>}</td>
+                <td><button type="button" className="secondary small" aria-expanded={open === visitor.key}
+                    onClick={() => setOpen(open === visitor.key ? "" : visitor.key)}>{open === visitor.key ? "Hide" : "View pages"}</button></td>
                 <td>{visitor.conversation ? <button type="button" className="secondary small" onClick={() => onOpenChat(visitor.conversation)}>
                     {visitor.status === "closed" ? "View chat" : "Open chat"}</button> : <span className="muted">No chat yet</span>}</td>
-            </tr>)}</tbody>
+            </tr>
+            {open === visitor.key && <tr><td colSpan={7}><PageLog company={company} visitor={visitor} /></td></tr>}
+            </Fragment>)}</tbody>
         </table></div>}
     </section>;
 }

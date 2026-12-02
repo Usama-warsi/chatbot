@@ -7,7 +7,7 @@ import { BrandLogo } from "./login";
 import { Canned, Chatbots, Overview, Profile, Team, Visitors } from "./sections";
 
 const sections = {
-    overview: ["Overview", "◫"], inbox: ["Inbox", "✉"], visitors: ["Live visitors", "◉"], chatbots: ["Chatbots", "⚙"],
+    overview: ["Overview", "◫"], inbox: ["Inbox", "✉"], visitors: ["Visitors", "◉"], chatbots: ["Chatbots", "⚙"],
     team: ["Team", "☺"], canned: ["Saved replies", "↩"], profile: ["My profile", "✎"]
 };
 
