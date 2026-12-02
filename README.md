@@ -87,7 +87,7 @@ For an external website, add its exact origin under **Widget** and use **Copy co
         data-chatbot-id="YOUR_CHATBOT_ID"></script>
 ```
 
-In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up to 16 prior visitor, AI and support-agent messages as `history` alongside the latest message and the selected chatbot's instructions. The managed workflow returns a JSON object with a string `output`. Embeds configured with only `backend` use the original direct-to-n8n integration.
+In managed mode, the chatbot's **Live website data** URL (AI & webhooks) is sent as `apiUrl`, which the workflow's Get Site Data tool reads. It must be a public HTTPS address that returns JSON; **Test** checks it. Apply `202612020003_site_data_api.sql` first. In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up to 16 prior visitor, AI and support-agent messages as `history` alongside the latest message and the selected chatbot's instructions. The managed workflow returns a JSON object with a string `output`. Embeds configured with only `backend` use the original direct-to-n8n integration.
 
 Quick replies (chatbot settings → AI & webhooks) appear as buttons in the widget. A message that equals a button's text or a keyword, or a message of up to six words that contains a keyword, gets the saved answer straight from the database without calling n8n. This also works when AI is disabled. Turn on **Open the chat automatically on every page load** under Widget & embed to open the chat on each page load. Otherwise it opens only on a visitor's first visit.
 

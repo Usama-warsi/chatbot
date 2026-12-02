@@ -23,6 +23,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [answers, setAnswers] = useState(null);
     const [saved, setSaved] = useState("");
     const [showToken, setShowToken] = useState([]);
+    const [dataTest, setDataTest] = useState(null);
     const deleteDialog = useRef(null);
     const path = "/api/bots/" + id;
 
@@ -165,6 +166,21 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                             <span><strong>AI off</strong><small className="muted">Every message waits for a person in the inbox. Quick replies still answer.</small></span>
                         </label>
                     </div>
+                </Card>
+                <Card title="Live website data" description="A JSON address with your services, products, prices or posts. The AI reads it through the n8n Get Site Data tool whenever a visitor asks about them, so answers stay up to date.">
+                    <label htmlFor="data-api">Data API URL</label>
+                    <div className="input-action">
+                        <input id="data-api" type="url" value={bot.data_api_url} placeholder="https://example.com/api/services.json"
+                            onChange={event => { update({ data_api_url: event.target.value }); setDataTest(null); }} />
+                        <button type="button" className="secondary" disabled={busy || !bot.data_api_url} onClick={() => run(async () => {
+                            setDataTest(await api(path + "/data-test", { url: bot.data_api_url }));
+                        })}>Test</button>
+                    </div>
+                    {dataTest && <div className={"test-result" + (dataTest.ok ? " ok" : " bad")} role="status">
+                        <strong>{dataTest.ok ? "✓ " : "✕ "}{dataTest.message}</strong>
+                        {dataTest.sample && <details><summary>Preview the data</summary><pre>{dataTest.sample}</pre></details>}
+                    </div>}
+                    <p className="hint">Leave empty if you have no data API; the AI then answers only from its instructions. With live data, saved AI answers are reused for one day instead of 30.</p>
                 </Card>
                 <Card title="Save on AI costs">
                     <Switch id="cache-replies" checked={bot.cache_replies} onChange={cache_replies => update({ cache_replies })}
