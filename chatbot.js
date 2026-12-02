@@ -199,12 +199,15 @@ function aiChatInit(userConfig) {
         } catch (e) {}
     }
 
-    // Per-visitor session id (cookie, 30 days) so the bot remembers the conversation after reload
+    // Chat session cookies last 1 hour from the visitor's last page load or message
+    const SESSION_DAYS = 1 / 24;
+
+    // Per-visitor session id so the bot remembers the conversation after reload
     let SESSION_ID = getCookie("ai_chat_sid");
     if (!SESSION_ID) {
         SESSION_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     }
-    setCookie("ai_chat_sid", SESSION_ID, 30);
+    setCookie("ai_chat_sid", SESSION_ID, SESSION_DAYS);
 
     function buildPayload(text) {
         return JSON.stringify({
@@ -746,7 +749,7 @@ ${PROMPT}`,
         const cookie = "ai_support_sid_" + cfg.chatbotId;
         let session = getCookie(cookie);
         if (!/^[a-f0-9-]{36}$/i.test(session)) session = crypto.randomUUID();
-        setCookie(cookie, session, 30);
+        setCookie(cookie, session, SESSION_DAYS);
         const status = document.createElement("div");
         status.setAttribute("role", "status");
         status.className = "ai-live-status";
@@ -1012,6 +1015,7 @@ ${PROMPT}`,
             const text = chatInput.value.trim();
             if (!text || sending) return;
             sending = true;
+            setCookie(cookie, session, SESSION_DAYS);
             sendBtn.disabled = true;
             retry = retry?.text === text ? retry : { text, id: crypto.randomUUID() };
             try {
