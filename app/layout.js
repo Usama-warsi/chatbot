@@ -1,5 +1,6 @@
 import localFont from "next/font/local";
 import "../support.css";
+import { TooltipLayer } from "./ui/client";
 
 const manrope = localFont({
     src: "./fonts/manrope-latin.woff2",
@@ -20,6 +21,6 @@ const themeScript = 'try{var t=localStorage.getItem("cynn-theme");if(t==="light"
 export default function Layout({ children }) {
     return <html lang="en" className={manrope.variable} suppressHydrationWarning>
         <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-        <body>{children}</body>
+        <body>{children}<TooltipLayer /></body>
     </html>;
 }

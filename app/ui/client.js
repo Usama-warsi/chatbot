@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 export async function api(path, data) {
@@ -134,6 +134,58 @@ const icons = {
     monitor: "M3 4h18v12H3zM8 20h8M12 16v4",
     plus: "M12 5v14M5 12h14"
 };
+
+// One tooltip for every element with data-tip. It sits above the page so no scrolling panel clips it,
+// opens above the element or below when there is no room, and stays inside the window.
+export function TooltipLayer() {
+    const [tip, setTip] = useState(null);
+    const box = useRef(null);
+    useEffect(() => {
+        let target = null;
+        const show = event => {
+            const element = event.target.closest?.("[data-tip]");
+            if (!element || element === target) return;
+            target = element;
+            setTip({ text: element.dataset.tip, rect: element.getBoundingClientRect() });
+        };
+        const hide = event => {
+            if (!target || (event.relatedTarget && target.contains(event.relatedTarget))) return;
+            target = null;
+            setTip(null);
+        };
+        const clear = () => { target = null; setTip(null); };
+        const escape = event => event.key === "Escape" && clear();
+        document.addEventListener("pointerover", show);
+        document.addEventListener("focusin", show);
+        document.addEventListener("pointerout", hide);
+        document.addEventListener("focusout", hide);
+        document.addEventListener("pointerdown", clear, true);
+        document.addEventListener("keydown", escape);
+        window.addEventListener("scroll", clear, true);
+        return () => {
+            document.removeEventListener("pointerover", show);
+            document.removeEventListener("focusin", show);
+            document.removeEventListener("pointerout", hide);
+            document.removeEventListener("focusout", hide);
+            document.removeEventListener("pointerdown", clear, true);
+            document.removeEventListener("keydown", escape);
+            window.removeEventListener("scroll", clear, true);
+        };
+    }, []);
+    useLayoutEffect(() => {
+        const element = box.current;
+        if (!tip || !element) return;
+        const { width, height } = element.getBoundingClientRect();
+        const gap = 8;
+        const above = tip.rect.top - height - gap;
+        const below = above < gap;
+        element.style.top = (below ? tip.rect.bottom + gap : above) + "px";
+        element.style.left = Math.min(Math.max(gap, tip.rect.left + tip.rect.width / 2 - width / 2), window.innerWidth - width - gap) + "px";
+        element.dataset.side = below ? "below" : "above";
+        element.style.opacity = "1";
+    }, [tip]);
+    return tip && <div ref={box} className="tooltip" role="tooltip" aria-hidden="true">{tip.text}</div>;
+}
 
 const themes = [["light", "Light theme", "sun"], ["dark", "Dark theme", "moon"], ["system", "Use system theme", "monitor"]];
 
