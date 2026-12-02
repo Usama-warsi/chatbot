@@ -122,7 +122,12 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                     <option value="">AI disabled</option>
                     {bot.webhooks.map(hook => <option key={hook.id} value={hook.id}>{hook.name || "New webhook"}</option>)}
                 </select>
-                <QuickReplyEditor replies={bot.quick_replies} onChange={quick_replies => update({ quick_replies })} />
+                <QuickReplyEditor replies={bot.quick_replies} busy={busy} onChange={quick_replies => update({ quick_replies })}
+                    canGenerate={Boolean(bot.prompt && bot.active_webhook)} onGenerate={() => run(async () => {
+                        const { replies } = await api(path + "/quick-replies", {});
+                        update({ quick_replies: [...bot.quick_replies, ...replies] });
+                        setNotice(`The AI wrote ${replies.length} quick ${replies.length === 1 ? "reply" : "replies"}. Review them, then save.`);
+                    })} />
                 </>}
                 <div className="settings-footer"><button type="submit">Save settings</button></div>
             </fieldset>

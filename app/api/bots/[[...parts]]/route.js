@@ -1,5 +1,5 @@
 import { exportChats, exportFile, exportSettings, importedSettings } from "../../../../lib/bot-data";
-import { botSettings, dashboardBot, generateNudges, requireBot, wantsNudges } from "../../../../lib/bots";
+import { botSettings, dashboardBot, generateNudges, generateQuickReplies, requireBot, wantsNudges } from "../../../../lib/bots";
 import { deleteCachedReplies, listCachedReplies } from "../../../../lib/reply-cache";
 import { checkSameOrigin, database, errorResponse, fail, json, readJson, requireCompany, requireStaff } from "../../../../lib/server";
 
@@ -49,6 +49,9 @@ export async function POST(request, { params }) {
         }
         if (parts.length === 2 && action === "nudges") {
             return json({ nudges: await generateNudges(bot) });
+        }
+        if (parts.length === 2 && action === "quick-replies") {
+            return json({ replies: await generateQuickReplies(bot) });
         }
         if (parts.length === 2 && action === "cache") {
             await deleteCachedReplies(id, body.id);

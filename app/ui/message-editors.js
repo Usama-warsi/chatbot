@@ -113,9 +113,9 @@ function KeywordInput({ id, value, onChange }) {
 }
 
 // Buttons with ready answers: each reply folds into one line until it is opened for editing.
-export function QuickReplyEditor({ replies, onChange }) {
+export function QuickReplyEditor({ replies, onChange, onGenerate, canGenerate, busy }) {
     const [fresh, setFresh] = useState([]);
-    const change = (id, fields) => onChange(replies.map(reply => reply.id === id ? { ...reply, ...fields } : reply));
+    const change = (id, fields) => onChange(replies.map(reply => reply.id === id ? { ...reply, ...fields, auto: false } : reply));
     return <section className="editor-card">
         <header className="editor-head">
             <div>
@@ -123,6 +123,8 @@ export function QuickReplyEditor({ replies, onChange }) {
                 <p className="hint">Buttons visitors tap for an instant answer. Typing one of the keywords gets the same answer. Answers come from here, free, without the AI.</p>
             </div>
             <div className="editor-tools">
+                <button type="button" className="secondary small" disabled={busy || !canGenerate || replies.length >= 30} onClick={onGenerate}
+                    title={canGenerate ? "Write quick replies from your AI instructions" : "Save AI instructions and an active webhook first"}>✨ Write with AI</button>
                 <button type="button" className="secondary small" disabled={replies.length >= 30} onClick={() => {
                     const id = crypto.randomUUID();
                     setFresh(list => [...list, id]);
@@ -134,12 +136,14 @@ export function QuickReplyEditor({ replies, onChange }) {
             <small className="muted">Visitors see:</small>
             {replies.filter(reply => reply.label).map(reply => <span key={reply.id} className="preview-chip">{reply.label}</span>)}
         </div>}
-        {!replies.length && <div className="empty-box"><p>No quick replies yet. Add common questions like Services, Pricing or Contact.</p></div>}
+        {!replies.length && <div className="empty-box"><p>No quick replies yet. Add common questions like Services, Pricing or Contact, or let the AI write them from your instructions.</p>
+            {!canGenerate && <p className="hint">Writing with AI needs saved AI instructions and an active webhook.</p>}</div>}
         <div className="reply-list">
             {replies.map(reply => <details key={reply.id} className="reply-item" open={fresh.includes(reply.id) || undefined}>
                 <summary>
                     <span className="preview-chip">{reply.label || "New button"}</span>
                     <span className="reply-summary">{reply.answer ? reply.answer.slice(0, 90) : <em>No answer yet</em>}</span>
+                    {reply.auto && <span className="badge">Written by AI</span>}
                     <small className="muted">{keywordList(reply.keywords).length} keywords</small>
                     <IconButton icon="trash" label="Remove quick reply" danger onClick={event => {
                         event.preventDefault();

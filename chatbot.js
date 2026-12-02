@@ -103,6 +103,9 @@ p { margin: 0; }
 #ai-quick-replies button:hover { background: rgba(var(--ai-accent-rgb), .08); }
 #ai-quick-replies button:disabled { opacity: .5; cursor: default; }
 #ai-chat-container.dark #ai-quick-replies { background: #111827; }
+#ai-sound { background: transparent; border: none; color: inherit; padding: 6px; border-radius: 8px; cursor: pointer; }
+#ai-sound[hidden] { display: none; }
+#ai-sound:hover { background: rgba(255,255,255,.15); }
 #ai-download { background: transparent; border: none; color: inherit; font-size: 16px; padding: 6px; border-radius: 8px; cursor: pointer; }
 #ai-download[hidden] { display: none; }
 #ai-download:hover { background: rgba(255,255,255,.15); }
@@ -467,6 +470,7 @@ ${PROMPT}`,
         <div id="ai-chat-header">
             <span id="ai-header-name">${AGENT_HTML}</span>
             <div style="display: flex; gap: 2px;">
+                <button id="ai-sound" type="button" title="Mute sounds" aria-label="Message sound" aria-pressed="true" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path id="ai-sound-off" d="M3 3l18 18" hidden/></svg></button>
                 <button id="ai-download" type="button" title="Download transcript" aria-label="Download transcript" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg></button>
                 <button id="ai-mode-toggle">🌙</button>
             </div>
@@ -751,7 +755,54 @@ ${PROMPT}`,
 
     }
 
+    // Soft two-note chime for incoming messages. Browsers only allow audio after the visitor has
+    // clicked or typed on the page, so the audio context is unlocked on the first interaction.
+    const SOUND_KEY = "ai_chat_sound";
+    let soundOn = true;
+    try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) {}
+    let audio;
+    function unlockAudio() {
+        try {
+            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+            if (audio.state === "suspended") audio.resume();
+        } catch (e) {}
+    }
+    unlockAudio();
+    ["pointerdown", "keydown", "touchstart"].forEach(type =>
+        document.addEventListener(type, unlockAudio, { once: true, capture: true, passive: true }));
+    function chime() {
+        if (!soundOn || !audio || audio.state !== "running") return;
+        const now = audio.currentTime;
+        [[880, 0], [1320, 0.12]].forEach(([frequency, start]) => {
+            const tone = audio.createOscillator();
+            const volume = audio.createGain();
+            tone.type = "sine";
+            tone.frequency.value = frequency;
+            volume.gain.setValueAtTime(0.0001, now + start);
+            volume.gain.exponentialRampToValueAtTime(0.18, now + start + 0.02);
+            volume.gain.exponentialRampToValueAtTime(0.0001, now + start + 0.35);
+            tone.connect(volume).connect(audio.destination);
+            tone.start(now + start);
+            tone.stop(now + start + 0.4);
+        });
+    }
+
     function managedChat() {
+        const soundButton = $("ai-sound");
+        function showSound() {
+            soundButton.setAttribute("aria-pressed", String(soundOn));
+            soundButton.title = soundOn ? "Mute sounds" : "Turn sounds on";
+            $("ai-sound-off").toggleAttribute("hidden", soundOn);
+        }
+        soundButton.hidden = false;
+        showSound();
+        soundButton.onclick = () => {
+            soundOn = !soundOn;
+            try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+            showSound();
+            unlockAudio();
+            chime();
+        };
         const cookie = "ai_support_sid_" + cfg.chatbotId;
         let session = getCookie(cookie);
         if (!/^[a-f0-9-]{36}$/i.test(session)) session = crypto.randomUUID();
@@ -832,6 +883,7 @@ ${PROMPT}`,
                     visit.shown.push({ id: nudge.id, at: new Date().toISOString() });
                     saveVisit();
                     showNudge(nudge, true);
+                    chime();
                 }, Math.max(0, wait)));
             });
         }
@@ -1063,9 +1115,11 @@ ${PROMPT}`,
                 greeting?.remove();
                 introBubbles.forEach(bubble => bubble.remove());
                 typing?.remove();
+                // Chime once for replies that arrive while the visitor is here, not for history loaded with the page.
+                if (shown > 0 && chat.messages.slice(shown).some(message => ["agent", "ai"].includes(message.role))) chime();
                 for (const message of chat.messages.slice(shown)) {
                     showMessage(message);
-                    if (shown > 0 && message.role === "agent" && chatContainer.style.display !== "flex") {
+                    if (shown > 0 && ["agent", "ai"].includes(message.role) && chatContainer.style.display !== "flex") {
                         hasUnreadMessage = true;
                         $("ai-notif-name").textContent = message.actor?.name || active.name;
                         $("ai-notif-text").textContent = message.text.slice(0, 60);
