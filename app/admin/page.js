@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ago, api, IconButton, ThemeSwitch } from "../ui/client";
+import { ago, api, Icon, IconButton, ThemeSwitch } from "../ui/client";
 import { BrandLogo } from "../ui/login";
 import { useSession } from "../ui/session";
 
 const sections = {
-    overview: ["Overview", "◫"], companies: ["Companies", "▦"], users: ["Users", "☺"], staff: ["Admins & moderators", "★"]
+    overview: ["Overview", "overview"], companies: ["Companies", "companies"], users: ["Users", "users"], staff: ["Admins & moderators", "shield"]
 };
 const roleLabels = { owner: "Main admin", admin: "Admin", moderator: "Moderator" };
 const companyRoles = ["owner", "admin", "agent"];
@@ -322,9 +322,9 @@ function Admin({ session, onLogout }) {
             <nav aria-label="Platform admin">
                 {Object.entries(sections).map(([key, [label, icon]]) => <button key={key} type="button"
                     aria-current={section === key ? "page" : undefined} onClick={() => go(key)}>
-                    <span aria-hidden="true">{icon}</span>{label}
+                    <span className="nav-icon"><Icon name={icon} /></span>{label}
                 </button>)}
-                {session.companies.length > 0 && <a className="nav-link" href="/dashboard"><span aria-hidden="true">✉</span>Company dashboard</a>}
+                {session.companies.length > 0 && <a className="nav-link" href="/dashboard"><span className="nav-icon"><Icon name="inbox" /></span>Company dashboard</a>}
             </nav>
             <div className="sidebar-footer">
                 <ThemeSwitch />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, notify, playSound, readSetting, ThemeSwitch, useChannel, writeSetting } from "./client";
+import { api, Icon, notify, playSound, readSetting, ThemeSwitch, useChannel, writeSetting } from "./client";
 import Inbox from "./inbox";
 import { BrandLogo } from "./login";
 import { Canned, Chatbots, Overview, Profile, Team, Tutorial, Visitors } from "./sections";
@@ -128,11 +128,11 @@ export default function Workspace({ session, onLogout }) {
             </div> : <div className="company-name"><small>Company</small><strong>{company.name}</strong></div>}
             <nav aria-label="Dashboard">
                 {visible.map(key => <button key={key} type="button" aria-current={section === key ? "page" : undefined} onClick={() => go(key)}>
-                    <span aria-hidden="true">{sections[key][1]}</span>{sections[key][0]}
+                    <span className="nav-icon"><Icon name={key} /></span>{sections[key][0]}
                     {key === "inbox" && unread > 0 && <span className="nav-badge">{unread}</span>}
                     {key === "visitors" && overview?.stats.online > 0 && <span className="nav-badge soft">{overview.stats.online}</span>}
                 </button>)}
-                {session.platform && <a className="nav-link" href="/admin"><span aria-hidden="true">★</span>Platform admin</a>}
+                {session.platform && <a className="nav-link" href="/admin"><span className="nav-icon"><Icon name="shield" /></span>Platform admin</a>}
             </nav>
             <div className="sidebar-footer">
                 <ThemeSwitch />

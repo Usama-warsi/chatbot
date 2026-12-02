@@ -381,6 +381,7 @@ export default function Inbox({ company, bots, me, members, canned, signal, focu
             {current && <>
                 <header className="thread-top">
                     <button type="button" className="icon-button back-button" aria-label="Back to conversations" onClick={() => setSelected("")}>←</button>
+                    <Avatar visitor={current.visitor} id={current.id} />
                     <div className="thread-title">
                         <h2>{visitorName(current.visitor, current.id)}</h2>
                         <p className={"thread-status " + (current.status === "closed" ? "closed" : current.mode)}>{current.status === "closed" ? "Closed" : current.mode === "human" ? "Live · " + (current.agent?.name || "Support agent") : "AI assistant is handling this chat"}</p>
