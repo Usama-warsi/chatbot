@@ -28,6 +28,9 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     function changeWebhook(key, fields) {
         update({ webhooks: bot.webhooks.map(hook => hook.id === key ? { ...hook, ...fields } : hook) });
     }
+    function changeReply(key, fields) {
+        update({ quick_replies: bot.quick_replies.map(reply => reply.id === key ? { ...reply, ...fields } : reply) });
+    }
 
     async function run(action) {
         if (busy) return;
@@ -61,6 +64,9 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <textarea id="bot-greeting" value={bot.greeting} maxLength={500} required onChange={event => update({ greeting: event.target.value })} />
                 <label htmlFor="bot-origins">Website origins, one per line</label>
                 <textarea id="bot-origins" value={origins} placeholder="https://example.com" onChange={event => setOrigins(event.target.value)} />
+                <label className="inline-field"><input type="checkbox" checked={Boolean(bot.auto_open)}
+                    onChange={event => update({ auto_open: event.target.checked })} /> Open the chat automatically on every page load</label>
+                <p className="hint">When off, the chat opens by itself only on a visitor's first visit.</p>
                 </>}
                 {section === "ai" && <>
                 <h2>AI configuration</h2>
@@ -94,6 +100,28 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                     <option value="">AI disabled</option>
                     {bot.webhooks.map(hook => <option key={hook.id} value={hook.id}>{hook.name || "New webhook"}</option>)}
                 </select>
+                <div className="settings-heading">
+                    <h3>Quick replies</h3>
+                    <button type="button" className="secondary" disabled={bot.quick_replies.length >= 30} onClick={() => update({
+                        quick_replies: [...bot.quick_replies, { id: crypto.randomUUID(), label: "", keywords: [], answer: "" }]
+                    })}>Add quick reply</button>
+                </div>
+                <p className="hint">Shown as buttons in the chat. A matching button or keyword is answered with your saved text, without calling the AI webhook.</p>
+                {bot.quick_replies.map(reply => <fieldset key={reply.id} className="hook">
+                    <label htmlFor={reply.id + "-label"}>Button text</label>
+                    <input id={reply.id + "-label"} value={reply.label} maxLength={60} required placeholder="Pricing"
+                        onChange={event => changeReply(reply.id, { label: event.target.value })} />
+                    <label htmlFor={reply.id + "-keywords"}>Keywords, separated by commas</label>
+                    <input id={reply.id + "-keywords"} placeholder="price, prices, cost, rates"
+                        value={Array.isArray(reply.keywords) ? reply.keywords.join(", ") : reply.keywords}
+                        onChange={event => changeReply(reply.id, { keywords: event.target.value })} />
+                    <label htmlFor={reply.id + "-answer"}>Answer</label>
+                    <textarea id={reply.id + "-answer"} rows={4} value={reply.answer} maxLength={4000} required
+                        onChange={event => changeReply(reply.id, { answer: event.target.value })} />
+                    <button type="button" className="secondary" onClick={() => update({
+                        quick_replies: bot.quick_replies.filter(item => item.id !== reply.id)
+                    })}>Remove quick reply</button>
+                </fieldset>)}
                 </>}
                 <div className="settings-footer"><button type="submit">Save settings</button></div>
             </fieldset>

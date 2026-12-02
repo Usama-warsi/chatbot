@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { readBot, webhookURL } from "../../../lib/bots";
+import { matchQuickReply, readBot, webhookURL } from "../../../lib/bots";
 import {
     broadcast, chatAction, chatResult, companyTopic, conversationTopic, database, errorResponse, fail, json,
     messageFields, originOf, readJson, uuid, visitorKey
@@ -24,6 +24,12 @@ function announce(bot, key, conversation, kind) {
 
 async function reply(conversation, fields, site, bot, key) {
     const args = { conversation_id: conversation, message_id: fields.message_id };
+    const canned = matchQuickReply(bot, fields.content);
+    if (canned) {
+        await chatAction("ai_reply", { ...args, content: canned.answer });
+        await announce(bot, key, conversation, "ai");
+        return;
+    }
     let output;
     try {
         const { data: context, error } = await database().rpc("support_ai_context", args);
@@ -90,6 +96,7 @@ async function handle(request) {
         if (request.method === "GET" && params.get("settings") === "1") {
             return json({
                 agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar,
+                autoOpen: bot.auto_open ? "always" : false, quickReplies: bot.quick_replies.map(reply => reply.label),
                 realtime: { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_PUBLISHABLE_KEY }
             }, 200, headers);
         }
@@ -102,10 +109,12 @@ async function handle(request) {
         if (!get && body.rating !== undefined) await rate(bot, key, body);
         const fields = get || body.rating !== undefined ? {} : messageFields(body);
         const aiEnabled = Boolean(bot.active_webhook);
+        // Quick replies answer from the database, so they work even when the AI webhook is off.
+        const useAI = aiEnabled || Boolean(fields.content && matchQuickReply(bot, fields.content));
         const site = new URL(request.headers.get("origin") || originOf(request)).host;
         const action = fields.message_id ? "visitor" : "read_visitor";
         const { data, error } = await database().rpc("support_bot_visitor", {
-            bot_id: bot.id, visitor_key: key, ...fields, site_name: site, action, use_ai: aiEnabled
+            bot_id: bot.id, visitor_key: key, ...fields, site_name: site, action, use_ai: useAI
         });
         if (error) throw error;
         const { dispatchId, dispatchSite, ...snapshot } = chatResult(data);

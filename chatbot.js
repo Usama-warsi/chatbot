@@ -15,7 +15,7 @@
  *       backend: "",     // optional: n8n webhook URL
  *       timeout: 180,    // optional: seconds to wait for a reply
  *       greeting: "",    // optional: first bot message ({agent} = bot name)
- *       autoOpen: true   // optional: open the chat on a visitor's first visit
+ *       autoOpen: true   // optional: open the chat on a visitor's first visit ("always" = every page load)
  *     };
  *   </script>
  *   <script src="https://YOUR-CDN/chatbot.js"></script>
@@ -96,6 +96,12 @@ p { margin: 0; }
 .ai-presenter-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--ai-accent-focus); font-weight: 700; }
 .ai-presenter-name { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; }
 .ai-managed-typing { width: fit-content; display: flex; align-items: center; gap: 3px; }
+#ai-quick-replies { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 0; background: #fff; }
+#ai-quick-replies[hidden] { display: none; }
+#ai-quick-replies button { border: 1px solid var(--ai-accent); background: transparent; color: var(--ai-accent); border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+#ai-quick-replies button:hover { background: rgba(var(--ai-accent-rgb), .08); }
+#ai-quick-replies button:disabled { opacity: .5; cursor: default; }
+#ai-chat-container.dark #ai-quick-replies { background: #111827; }
 .ai-rating { display: grid; justify-items: center; gap: 6px; margin: 14px 0; padding: 12px; border-radius: 12px; background: rgba(var(--ai-accent-rgb), .08); text-align: center; font-size: 13px; }
 .ai-rating div { display: flex; gap: 2px; }
 .ai-rating button { background: none; border: 0; cursor: pointer; font-size: 24px; line-height: 1; color: #c4c9d4; padding: 2px; }
@@ -212,8 +218,9 @@ ${PROMPT}`,
     
     // Greeting shown to a visitor with no chat yet ({agent} is replaced with the bot name)
     const GREETING = String(cfg.greeting || "Hi! 👋 I'm {agent}. How can I help you today?").replace(/\{agent\}/g, AGENT);
-    // Open the chat by itself on the visitor's first visit to this website
+    // Open the chat by itself on the visitor's first visit to this website, or on every page load with "always"
     const AUTO_OPEN = cfg.autoOpen !== false && cfg.autoOpen !== "false";
+    const AUTO_OPEN_ALWAYS = cfg.autoOpen === "always";
     
     let userIP = "unknown";
 
@@ -738,7 +745,23 @@ ${PROMPT}`,
         let typing;
         let typingLabel = "";
         let rating;
+        let opened = false;
         const REALTIME = cfg.realtime;
+        // Buttons for the admin's quick replies; the server answers them from the database.
+        const quick = document.createElement("div");
+        quick.id = "ai-quick-replies";
+        quick.hidden = true;
+        for (const label of Array.isArray(cfg.quickReplies) ? cfg.quickReplies : []) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            button.onclick = () => {
+                chatInput.value = label;
+                sendManaged();
+            };
+            quick.appendChild(button);
+        }
+        $("ai-chat-footer").before(quick);
         const assistant = { name: AGENT, avatar: ICON };
         const defaultAgent = { name: "Support agent" };
 
@@ -913,11 +936,12 @@ ${PROMPT}`,
             if (chat.revision === 0 && revision === -1) {
                 greeting = renderMessage(GREETING, "bot", false);
                 chatBody.appendChild(greeting);
-                if (AUTO_OPEN && !getCookie("ai_support_greeted_" + cfg.chatbotId)) {
-                    chatContainer.style.display = "flex";
-                    updateBadgeVisibility();
-                }
+                if (AUTO_OPEN && !getCookie("ai_support_greeted_" + cfg.chatbotId)) opened = true;
                 setCookie("ai_support_greeted_" + cfg.chatbotId, "1", 30);
+            }
+            if (revision === -1 && (opened || AUTO_OPEN_ALWAYS)) {
+                chatContainer.style.display = "flex";
+                updateBadgeVisibility();
             }
             revision = chat.revision;
             const live = chat.mode === "human";
@@ -945,6 +969,8 @@ ${PROMPT}`,
             }
             showTyping(live ? chat.typingAgent?.name || "" : chat.pending && chat.aiEnabled !== false ? assistant.name : "");
             showRating(chat);
+            const quickHidden = !quick.childElementCount || live;
+            if (quick.hidden !== quickHidden) quick.hidden = quickHidden;
         }
 
         let pollTimer;
@@ -966,7 +992,7 @@ ${PROMPT}`,
         }
         refresh();
 
-        return async function sendManaged() {
+        async function sendManaged() {
             const text = chatInput.value.trim();
             if (!text || sending) return;
             sending = true;
@@ -984,7 +1010,8 @@ ${PROMPT}`,
                 sending = false;
                 sendBtn.disabled = false;
             }
-        };
+        }
+        return sendManaged;
     }
 
     const send = SUPPORT_API ? managedChat() : sendMessage;

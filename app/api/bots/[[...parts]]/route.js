@@ -21,7 +21,7 @@ export async function POST(request, { params }) {
         const [id, action] = parts;
         const { bot } = await requireBot(user, id);
         requireCompany(user, bot.company_id, true);
-        const body = await readJson(request, 131072);
+        const body = await readJson(request, 262144);
         const db = database();
         if (parts.length === 2 && action === "delete") {
             if (body.confirm !== bot.name) fail(400, "Type the chatbot name to confirm.");
