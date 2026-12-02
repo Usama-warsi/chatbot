@@ -615,3 +615,12 @@ label .counter { float: right; font-weight: 500; font-size: .75rem; color: var(-
 .test-result details { margin-top: .5rem; color: var(--ivory); }
 .test-result summary { cursor: pointer; font-size: .8rem; }
 .test-result pre { margin: .5rem 0 0; max-height: 14rem; overflow: auto; padding: .6rem; border-radius: .45rem; background: var(--input); font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Tutorial video */
+.tutorial-video { display: block; width: 100%; max-width: 64rem; aspect-ratio: 16 / 9; margin-top: 1rem; border-radius: .8rem; background: #000; border: 1px solid var(--line); }
+.tutorial-banner { justify-content: flex-start; gap: .9rem; width: 100%; text-align: left; white-space: normal; padding: .9rem 1.1rem;
+    background: var(--surface); color: var(--ivory); border: 1px solid var(--line); border-radius: 1rem; }
+.tutorial-banner:hover { border-color: var(--primary); }
+.tutorial-banner strong { display: block; }
+.tutorial-banner small { display: block; color: var(--muted); font-weight: 500; margin-top: .15rem; }
+.tutorial-play { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: .95rem; padding-left: .15rem; }

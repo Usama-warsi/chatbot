@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, notify, playSound, readSetting, ThemeSwitch, useChannel, writeSetting } from "./client";
 import Inbox from "./inbox";
 import { BrandLogo } from "./login";
-import { Canned, Chatbots, Overview, Profile, Team, Visitors } from "./sections";
+import { Canned, Chatbots, Overview, Profile, Team, Tutorial, Visitors } from "./sections";
 
 const sections = {
     overview: ["Overview", "◫"], inbox: ["Inbox", "✉"], visitors: ["Visitors", "◉"], chatbots: ["Chatbots", "⚙"],
-    team: ["Team", "☺"], canned: ["Saved replies", "↩"], profile: ["My profile", "✎"]
+    team: ["Team", "☺"], canned: ["Saved replies", "↩"], profile: ["My profile", "✎"], tutorial: ["Tutorial", "▶"]
 };
 
 function readLocation() {
@@ -168,6 +168,7 @@ export default function Workspace({ session, onLogout }) {
                 {section === "team" && manage && <Team key={companyId} company={companyId} role={company.role} me={session.email} />}
                 {section === "canned" && <Canned company={companyId} replies={canned} onChanged={loadCanned} manage={manage} />}
                 {section === "profile" && <Profile key={companyId} company={companyId} email={session.email} />}
+                {section === "tutorial" && <Tutorial />}
             </>}
         </main>
     </div>;

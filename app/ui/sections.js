@@ -22,6 +22,20 @@ function useRunner() {
     return { busy, run, setNotice, messages };
 }
 
+export const TUTORIAL_VIDEO = "https://cdn.cynnstudios.com/videos/cynn-chat-tutorial.mp4";
+
+// The walkthrough video, streamed from the Cynn Studios CDN.
+export function Tutorial() {
+    return <section className="panel tutorial">
+        <div className="panel-head"><h2>Learn Cynn Chat</h2>
+            <small className="muted">A short walkthrough of the inbox, visitors and chatbot settings.</small></div>
+        <video className="tutorial-video" src={TUTORIAL_VIDEO} controls preload="metadata" playsInline>
+            Your browser can't play this video. <a href={TUTORIAL_VIDEO} target="_blank" rel="noopener noreferrer">Open it in a new tab</a>.
+        </video>
+        <p className="hint">Prefer a bigger screen? <a href={TUTORIAL_VIDEO} target="_blank" rel="noopener noreferrer">Open the video in a new tab</a>.</p>
+    </section>;
+}
+
 export function Overview({ overview, onOpen }) {
     const { stats, bots } = overview;
     const cards = [
@@ -33,6 +47,10 @@ export function Overview({ overview, onOpen }) {
         ["Average rating", stats.rating ? stats.rating + " ★" : "—", null, stats.ratings ? stats.ratings + " ratings" : "No ratings yet"]
     ];
     return <div className="section-stack">
+        <button type="button" className="tutorial-banner" onClick={() => onOpen("tutorial")}>
+            <span className="tutorial-play" aria-hidden="true">▶</span>
+            <span><strong>New to Cynn Chat?</strong><small>Watch the tutorial to see how chats, visitors and chatbots work.</small></span>
+        </button>
         <div className="stat-grid">
             {cards.map(([label, value, target, note]) => <button key={label} type="button" className="stat-card" disabled={!target}
                 onClick={() => target && onOpen(target)}>
