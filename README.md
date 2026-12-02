@@ -83,9 +83,10 @@ On your Supabase host, sign a JWT with the signing key trusted by PostgREST. For
 For an external website, add its exact origin under **Widget** and use **Copy code** to get that chatbot's embed script.
 
 ```html
-<script src="https://chat.example.com/chatbot.js"
-        data-chatbot-id="YOUR_CHATBOT_ID"></script>
+<script src="https://chat.example.com/chatbot.js?id=YOUR_CHATBOT_ID" async></script>
 ```
+
+The same code works in a Google Tag Manager Custom HTML tag. Tag managers drop `data-*` attributes from script tags, so older embeds that use `data-chatbot-id` should switch to the `?id=` form there.
 
 In managed mode, the chatbot's **Live website data** URL (AI & webhooks) is sent as `apiUrl`, which the workflow's Get Site Data tool reads. It must be a public HTTPS address that returns JSON; **Test** checks it. Apply `202612020003_site_data_api.sql` first. In managed mode, the Supabase transcript doubles as AI memory. Next.js sends up to 16 prior visitor, AI and support-agent messages as `history` alongside the latest message and the selected chatbot's instructions. The managed workflow returns a JSON object with a string `output`. Embeds configured with only `backend` use the original direct-to-n8n integration.
 

@@ -1241,7 +1241,11 @@ function whenReady(fn) {
 
 async function startWidget(config) {
     const widget = document.getElementById("ai-chat-widget");
-    const options = Object.assign({}, clean(window.AIChatConfig), configFromDataset(SCRIPT_EL?.dataset),
+    // Tag managers copy only the src of a script tag and drop data-* attributes, so the ID can also
+    // travel in the address: chatbot.js?id=…
+    let fromSrc = {};
+    try { fromSrc = clean({ chatbotId: new URL(SCRIPT_EL.src).searchParams.get("id") }); } catch (e) {}
+    const options = Object.assign({}, fromSrc, clean(window.AIChatConfig), configFromDataset(SCRIPT_EL?.dataset),
         configFromDataset(widget?.dataset), clean(config));
     if (!options.chatbotId) {
         if (options.supportBackend) {

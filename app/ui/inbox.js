@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ago, api, dateTime, Flag, IconButton, initials, Linkified, Place, timeOnly, useChannel } from "./client";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ago, api, dateTime, Flag, IconButton, initials, Place, RichText, timeOnly, useChannel } from "./client";
 
 const views = [["open", "Open"], ["mine", "Mine"], ["unassigned", "Unassigned"], ["closed", "Closed"], ["all", "All"]];
 const roleNames = { visitor: "Visitor", ai: "AI assistant", agent: "Support agent", system: "Status", note: "Internal note" };
@@ -58,18 +58,37 @@ function ConversationList({ items, selected, onSelect, view, setView, search, se
     </aside>;
 }
 
-function Message({ message }) {
+function dayLabel(value) {
+    const day = new Date(value);
+    const today = new Date();
+    const yesterday = new Date(today.getTime() - 864e5);
+    if (day.toDateString() === today.toDateString()) return "Today";
+    if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: day.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+
+function author(message) {
+    return message.role === "note" ? "Note · " + (message.actor?.name || "Staff") : message.actor?.name || roleNames[message.role];
+}
+
+// A day line starts each new day; messages from the same author within five minutes share one header.
+function Message({ message, previous }) {
+    const newDay = !previous || new Date(previous.at).toDateString() !== new Date(message.at).toDateString();
+    const day = newDay && <p className="day-line"><span>{dayLabel(message.at)}</span></p>;
     if (message.events?.length) {
-        return message.events.map((event, index) => <p className="event-line" key={message.id + index}>
+        return <>{day}{message.events.map((event, index) => <p className="event-line" key={message.id + index}>
             {event.actor.name} {event.kind === "left" ? "left the chat" : "joined the chat"} · {timeOnly.format(new Date(message.at))}
-        </p>);
+        </p>)}</>;
     }
-    if (message.role === "system") return <p className="event-line">{message.text} · {timeOnly.format(new Date(message.at))}</p>;
-    return <article className={"bubble " + message.role}>
-        <header><strong>{message.role === "note" ? "Note · " + (message.actor?.name || "Staff") : message.actor?.name || roleNames[message.role]}</strong>
-            <time dateTime={message.at} title={dateTime.format(new Date(message.at))}>{timeOnly.format(new Date(message.at))}</time></header>
-        <p><Linkified text={message.text} /></p>
-    </article>;
+    if (message.role === "system") return <>{day}<p className="event-line">{message.text} · {timeOnly.format(new Date(message.at))}</p></>;
+    const grouped = !newDay && previous && !previous.events?.length && previous.role === message.role &&
+        author(previous) === author(message) && new Date(message.at) - new Date(previous.at) < 300000;
+    return <>{day}<article className={"bubble " + message.role + (grouped ? " grouped" : "")}>
+        {!grouped && <header><strong>{author(message)}</strong>
+            {["ai", "agent"].includes(message.role) && <span className="role-tag">{message.role === "ai" ? "AI" : "Agent"}</span>}
+            <time dateTime={message.at} title={dateTime.format(new Date(message.at))}>{timeOnly.format(new Date(message.at))}</time></header>}
+        <p title={grouped ? dateTime.format(new Date(message.at)) : undefined}><RichText text={message.text} /></p>
+    </article></>;
 }
 
 // The whole conversation, internal notes included, as a plain text file for staff.
@@ -128,8 +147,9 @@ function Composer({ current, busy, canned, act, onDraft }) {
             {suggestions.map(item => <li key={item.id}><button type="button" onClick={() => setText(item.body)}>
                 <strong>/{item.shortcut}</strong><span>{item.body}</span></button></li>)}
         </ul>}
-        <textarea rows="3" maxLength={4000} value={text} disabled={busy} aria-label={target === "note" ? "Internal note" : "Reply"}
-            placeholder={target === "note" ? "Only your team sees notes" : "Type a reply. Use / for saved replies. Enter sends, Shift+Enter adds a line."}
+        <div className="composer-box">
+        <textarea rows="1" maxLength={4000} value={text} disabled={busy} aria-label={target === "note" ? "Internal note" : "Reply"}
+            placeholder={target === "note" ? "Write a note only your team sees…" : "Write a reply…"}
             onChange={event => { setText(event.target.value); if (target === "reply") onDraft(event.target.value); }}
             onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey) {
@@ -138,9 +158,12 @@ function Composer({ current, busy, canned, act, onDraft }) {
                     else submit();
                 }
             }} />
-        <div className="composer-actions">
-            <button type="submit" disabled={busy || !text.trim()}>{target === "note" ? "Add note" : "Send"}</button>
+        <button type="submit" className="send-button" disabled={busy || !text.trim()}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                strokeLinejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-2-7-8-1z" /></svg>
+            {target === "note" ? "Add note" : "Send"}</button>
         </div>
+        <small className="composer-help">Enter sends · Shift + Enter for a new line · Type / for saved replies</small>
     </form>;
 }
 
@@ -360,7 +383,7 @@ export default function Inbox({ company, bots, me, members, canned, signal, focu
                     <button type="button" className="icon-button back-button" aria-label="Back to conversations" onClick={() => setSelected("")}>←</button>
                     <div className="thread-title">
                         <h2>{visitorName(current.visitor, current.id)}</h2>
-                        <p>{current.status === "closed" ? "Closed" : current.mode === "human" ? "Live · " + (current.agent?.name || "Support agent") : "AI assistant is handling this chat"}</p>
+                        <p className={"thread-status " + (current.status === "closed" ? "closed" : current.mode)}>{current.status === "closed" ? "Closed" : current.mode === "human" ? "Live · " + (current.agent?.name || "Support agent") : "AI assistant is handling this chat"}</p>
                     </div>
                     <div className="row-actions">
                         {current.status === "open" && <button type="button" disabled={busy} className={current.mode === "human" ? "secondary" : ""}
@@ -376,7 +399,8 @@ export default function Inbox({ company, bots, me, members, canned, signal, focu
                     </div>
                 </header>
                 <div className="thread-messages" role="log" aria-label="Messages" tabIndex={0} ref={messages}>
-                    {current.messages.map(message => <Message key={message.id} message={message} />)}
+                    {current.messages.map((message, index) => <Fragment key={message.id}>
+                        <Message message={message} previous={current.messages[index - 1]} /></Fragment>)}
                     {visitorTyping && <article className="bubble visitor typing-preview" role="status">
                         <header><strong>Visitor is typing…</strong></header>
                         {visitorTyping.text && <p>{visitorTyping.text}</p>}

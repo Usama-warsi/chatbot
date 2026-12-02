@@ -151,7 +151,7 @@ export default function Workspace({ session, onLogout }) {
             </div>
         </aside>
         <main className="workspace-main">
-            <header className="workspace-top">
+            <header className={"workspace-top" + (section === "inbox" ? " compact" : "")}>
                 <button type="button" className="icon-button menu-toggle" aria-label="Open menu" onClick={() => setMenuOpen(true)}>☰</button>
                 <div><p className="eyebrow">{company.name}</p><h1>{sections[section][0]}</h1></div>
                 {permission === "default" && <button type="button" className="secondary small alert-cta" onClick={enableAlerts}>🔔 Enable alerts</button>}

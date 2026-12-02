@@ -219,6 +219,12 @@ export function linkTokens(text) {
     return parts;
 }
 
+// Message text with **bold** and links, as elements rather than HTML.
+export function RichText({ text }) {
+    return (text || "").split(/(\*\*[^*\n]+\*\*)/g).map((part, index) => part.length > 4 && part.startsWith("**") && part.endsWith("**")
+        ? <strong key={index}>{part.slice(2, -2)}</strong> : <Linkified key={index} text={part} />);
+}
+
 export function Linkified({ text }) {
     return linkTokens(text || "").map((part, index) => part.href
         ? <a key={index} href={part.href} {...(/^https?:/i.test(part.href) && { target: "_blank", rel: "noopener noreferrer" })}>{part.text}</a>

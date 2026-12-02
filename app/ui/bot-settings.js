@@ -29,7 +29,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
 
     useEffect(() => {
         let active = true;
-        setScript(`<script src="${location.origin}/chatbot.js" data-chatbot-id="${id}"></script>`);
+        setScript(`<script src="${location.origin}/chatbot.js?id=${id}" async></script>`);
         api(path).then(data => {
             if (!active) return;
             setBot(data);
@@ -213,7 +213,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 }] });
                 setNotice("Added to quick replies above. Shorten its button text, then save settings.");
             }} />}
-        {section === "widget" && <Card title="Add the chat to your website" description="Paste this before the closing </body> tag on every page, then make sure the website is listed above."
+        {section === "widget" && <Card title="Add the chat to your website" description="Paste this before the closing </body> tag on every page, or into a Google Tag Manager Custom HTML tag. Make sure the website is listed above."
             actions={<button type="button" className="secondary small" onClick={() => run(async () => {
                 await navigator.clipboard.writeText(script);
                 setNotice("Embed code copied.");
