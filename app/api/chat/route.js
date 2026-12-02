@@ -95,7 +95,7 @@ async function handle(request) {
         if (bot.company.status !== "active") fail(404, "Chat is unavailable.");
         if (request.method === "GET" && params.get("settings") === "1") {
             return json({
-                agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar,
+                agent: bot.name, greeting: bot.greeting, color: bot.color, icon: bot.avatar, launcher: bot.launcher_icon,
                 autoOpen: bot.auto_open ? "always" : false, quickReplies: bot.quick_replies.map(reply => reply.label),
                 realtime: { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_PUBLISHABLE_KEY }
             }, 200, headers);

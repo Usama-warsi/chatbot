@@ -9,6 +9,7 @@
  *       prompt: "What the bot should know about this website...",
  *       apiUrl: "",      // optional: URL of this website's data API
  *       icon: "",        // optional: avatar image URL
+ *       launcher: "",    // optional: image URL for the floating chat button
  *       poweredBy: "",   // optional: "Powered by ..." text
  *       poweredByUrl: "", // optional: link for the "Powered by" text
  *       domain: "",      // optional: defaults to the current site
@@ -126,6 +127,7 @@ function configFromDataset(ds) {
     if (ds.powered) out.poweredBy = ds.powered;
     if (ds.poweredUrl) out.poweredByUrl = ds.poweredUrl;
     if (ds.api) out.apiUrl = ds.api;
+    if (ds.launcher) out.launcher = ds.launcher;
     if (ds.timeout) out.timeout = ds.timeout;
     if (ds.greeting) out.greeting = ds.greeting;
     if (ds.autoOpen) out.autoOpen = ds.autoOpen;
@@ -175,6 +177,7 @@ function aiChatInit(userConfig) {
     const DOMAIN = cfg.domain || "";
     const COLOR = cfg.color || "#0d6efd";
     const ICON = cfg.icon || "";
+    const LAUNCHER = cfg.launcher || "";
     const POWERED = cfg.poweredBy || "";
     // Only allow http(s) links for "Powered by"
     const POWERED_URL = /^https?:\/\//i.test(cfg.poweredByUrl || "") ? cfg.poweredByUrl.replace(/"/g, "&quot;") : "";
@@ -339,6 +342,19 @@ ${PROMPT}`,
     host.style.setProperty('--ai-accent-focus', `rgba(${r}, ${g}, ${b}, 0.12)`);
 
     toggleBtn.style.background = `linear-gradient(135deg, var(--ai-accent) 0%, var(--ai-accent-2) 100%)`;
+    toggleBtn.setAttribute("aria-label", "Open chat");
+    // A custom button image replaces the default icon and its round background
+    if (LAUNCHER) {
+        const launcherImg = document.createElement("img");
+        launcherImg.src = LAUNCHER;
+        launcherImg.alt = "";
+        launcherImg.style.cssText = "width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,.18));";
+        toggleBtn.replaceChildren(launcherImg);
+        toggleBtn.style.background = "transparent";
+        toggleBtn.style.boxShadow = "none";
+        toggleBtn.style.borderRadius = "0";
+        toggleBtn.style.padding = "0";
+    }
     root.appendChild(toggleBtn);
 
     // Create a small badge that shows when the chat is hidden

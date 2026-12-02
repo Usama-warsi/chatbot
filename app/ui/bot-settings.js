@@ -58,6 +58,9 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <input id="bot-name" value={bot.name} maxLength={80} required onChange={event => update({ name: event.target.value })} />
                 <Headshot id="ai-headshot" label="AI assistant headshot" avatar={bot.avatar} name={bot.name}
                     disabled={busy} run={run} onChange={avatar => update({ avatar })} />
+                <Headshot id="launcher-icon" label="Chat button icon" avatar={bot.launcher_icon} fit="contain" placeholder="💬"
+                    disabled={busy} run={run} onChange={launcher_icon => update({ launcher_icon })} />
+                <p className="hint">Optional. A transparent PNG or WebP shows without the round background. Remove it to use the default button.</p>
                 <label htmlFor="bot-color">Widget color</label>
                 <input id="bot-color" type="color" value={bot.color} onChange={event => update({ color: event.target.value })} />
                 <label htmlFor="bot-greeting">Welcome message</label>
