@@ -109,6 +109,7 @@ p { margin: 0; }
 #ai-download { background: transparent; border: none; color: inherit; font-size: 16px; padding: 6px; border-radius: 8px; cursor: pointer; }
 #ai-download[hidden] { display: none; }
 #ai-download:hover { background: rgba(255,255,255,.15); }
+#ai-chat-body { overscroll-behavior: contain; }
 .ai-rating { display: grid; justify-items: center; gap: 6px; margin: 14px 0; padding: 12px; border-radius: 12px; background: rgba(var(--ai-accent-rgb), .08); text-align: center; font-size: 13px; }
 .ai-rating div { display: flex; gap: 2px; }
 .ai-rating button { background: none; border: 0; cursor: pointer; font-size: 24px; line-height: 1; color: #c4c9d4; padding: 2px; }
@@ -157,6 +158,11 @@ function aiChatInit(userConfig) {
     // (and the widget's CSS can't touch the website).
     const host = document.createElement("ai-chat-root");
     host.style.cssText = "all: initial !important; display: block !important;";
+    // Smooth-scroll libraries (Lenis, Locomotive) take over the mouse wheel for the whole page, which
+    // stops the chat from scrolling. Lenis skips elements marked data-lenis-prevent, and keeping wheel
+    // and touch events inside the widget covers the others.
+    host.setAttribute("data-lenis-prevent", "");
+    ["wheel", "touchmove"].forEach(type => host.addEventListener(type, event => event.stopPropagation(), { passive: true }));
     document.body.appendChild(host);
     const root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
     const $ = id => root.querySelector("#" + id);
@@ -490,6 +496,13 @@ ${PROMPT}`,
     root.appendChild(chatContainer);
 
     const chatBody = $("ai-chat-body");
+    // Whenever the chat opens, from the button, a notification or by itself, show the latest message.
+    let chatShown = false;
+    new MutationObserver(() => {
+        const shown = chatContainer.style.display === "flex";
+        if (shown && !chatShown) requestAnimationFrame(() => { chatBody.scrollTop = chatBody.scrollHeight; });
+        chatShown = shown;
+    }).observe(chatContainer, { attributes: true, attributeFilter: ["style"] });
     const chatInput = $("ai-chat-input");
     const sendBtn = $("ai-send-btn");
     const modeToggle = $("ai-mode-toggle");
