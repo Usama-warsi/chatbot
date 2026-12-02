@@ -160,3 +160,73 @@ export function QuickReplyEditor({ replies, onChange }) {
         </div>
     </section>;
 }
+
+// Light formatting for AI answers: **bold** and "- " list lines, built as elements rather than HTML.
+function inline(text) {
+    return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
+}
+
+function Formatted({ text }) {
+    const blocks = [];
+    for (const line of text.split(/\r?\n/)) {
+        const item = line.match(/^\s*[-*•]\s+(.*)/);
+        const last = blocks.at(-1);
+        if (item) {
+            if (last?.list) last.items.push(item[1]);
+            else blocks.push({ list: true, items: [item[1]] });
+        } else if (line.trim()) blocks.push({ text: line });
+    }
+    return <div className="formatted">{blocks.map((block, index) => block.list
+        ? <ul key={index}>{block.items.map((entry, row) => <li key={row}>{inline(entry)}</li>)}</ul>
+        : <p key={index}>{inline(block.text)}</p>)}</div>;
+}
+
+function plain(text) {
+    return text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+}
+
+// AI answers saved for repeated questions: searchable, folding cards, most used first.
+export function SavedAnswers({ answers, busy, onDelete, onClear, onPromote }) {
+    const [search, setSearch] = useState("");
+    const term = search.trim().toLowerCase();
+    const shown = term ? answers.filter(answer => (answer.question + " " + answer.answer).toLowerCase().includes(term)) : answers;
+    const uses = answers.reduce((sum, answer) => sum + answer.hits, 0);
+    return <section className="editor-card">
+        <header className="editor-head">
+            <div>
+                <h3>Saved AI answers <span className="count-badge">{answers.length}</span></h3>
+                <p className="hint">{answers.length
+                    ? `Reused ${uses} ${uses === 1 ? "time" : "times"} without calling the AI. Delete any answer that is wrong; it will be written again next time it's asked.`
+                    : "Answers appear here after the AI replies to visitors' questions."}</p>
+            </div>
+            {answers.length > 0 && <div className="editor-tools">
+                <IconButton icon="trash" label="Delete all saved answers" danger disabled={busy} onClick={() => {
+                    if (window.confirm(`Delete all ${answers.length} saved answers? The AI will answer these questions again.`)) onClear();
+                }} />
+            </div>}
+        </header>
+        {answers.length > 5 && <input type="search" className="editor-search" placeholder="Search questions and answers"
+            aria-label="Search saved answers" value={search} onChange={event => setSearch(event.target.value)} />}
+        {term && !shown.length && <p className="hint">No saved answer matches “{search}”.</p>}
+        <div className="reply-list">
+            {shown.map(answer => <details key={answer.id} className="reply-item answer-item">
+                <summary>
+                    <span className="answer-title">
+                        <strong>{answer.question}</strong>
+                        <span className="reply-summary">{plain(answer.answer).slice(0, 140)}</span>
+                    </span>
+                    <span className={"uses" + (answer.hits ? " used" : "")} title="Times this answer was reused">
+                        {answer.hits} {answer.hits === 1 ? "use" : "uses"}</span>
+                    <IconButton icon="plus" label="Make it a quick reply" onClick={event => { event.preventDefault(); onPromote(answer); }} />
+                    <IconButton icon="trash" label="Delete saved answer" danger disabled={busy}
+                        onClick={event => { event.preventDefault(); onDelete(answer.id); }} />
+                </summary>
+                <div className="reply-fields answer-body">
+                    <Formatted text={answer.answer} />
+                    <small className="muted">Saved {new Date(answer.created_at).toLocaleDateString()} · expires after 30 days</small>
+                </div>
+            </details>)}
+        </div>
+    </section>;
+}

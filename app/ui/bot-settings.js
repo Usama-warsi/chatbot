@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "./client";
 import { Headshot } from "./headshot";
-import { ProactiveEditor, QuickReplyEditor } from "./message-editors";
+import { ProactiveEditor, QuickReplyEditor, SavedAnswers } from "./message-editors";
 
 export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [bot, setBot] = useState(null);
@@ -127,23 +127,19 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <div className="settings-footer"><button type="submit">Save settings</button></div>
             </fieldset>
         </form>}
-        {section === "ai" && answers && <div className="embed-settings">
-            <div className="settings-heading">
-                <h2>Saved AI answers</h2>
-                {answers.length > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => run(async () => {
-                    setAnswers((await api(path + "/cache", { id: "all" })).answers);
-                    setNotice("Saved answers cleared.");
-                })}>Clear all</button>}
-            </div>
-            {!answers.length && <p className="hint">No saved answers yet. They appear here after the AI answers visitors' questions.</p>}
-            {answers.map(answer => <fieldset key={answer.id} className="hook saved-answer">
-                <p><strong>{answer.question}</strong> · used {answer.hits} {answer.hits === 1 ? "time" : "times"}</p>
-                <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{answer.answer.length > 400 ? answer.answer.slice(0, 400) + "…" : answer.answer}</p>
-                <IconButton icon="trash" label="Delete saved answer" danger disabled={busy} onClick={() => run(async () => {
-                    setAnswers((await api(path + "/cache", { id: answer.id })).answers);
-                })} />
-            </fieldset>)}
-        </div>}
+        {section === "ai" && answers && <SavedAnswers answers={answers} busy={busy}
+            onDelete={id => run(async () => setAnswers((await api(path + "/cache", { id })).answers))}
+            onClear={() => run(async () => {
+                setAnswers((await api(path + "/cache", { id: "all" })).answers);
+                setNotice("Saved answers cleared.");
+            })}
+            onPromote={answer => {
+                if (bot.quick_replies.length >= 30) return setError("You already have 30 quick replies.");
+                update({ quick_replies: [...bot.quick_replies, {
+                    id: crypto.randomUUID(), label: answer.question.slice(0, 60), keywords: [], answer: answer.answer.slice(0, 4000)
+                }] });
+                setNotice("Added to quick replies above. Shorten its button text, then save settings.");
+            }} />}
         {section === "widget" && <div className="embed-settings">
             <div className="settings-heading">
                 <h2>Website embed</h2>

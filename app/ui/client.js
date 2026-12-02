@@ -131,7 +131,8 @@ const icons = {
     down: "M12 5v14m0 0-6-6m6 6 6-6",
     sun: "M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
     moon: "M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.5 6.5 0 0 0 10 10z",
-    monitor: "M3 4h18v12H3zM8 20h8M12 16v4"
+    monitor: "M3 4h18v12H3zM8 20h8M12 16v4",
+    plus: "M12 5v14M5 12h14"
 };
 
 const themes = [["light", "Light theme", "sun"], ["dark", "Dark theme", "moon"], ["system", "Use system theme", "monitor"]];

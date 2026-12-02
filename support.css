@@ -541,3 +541,23 @@ button.stat-card:disabled { opacity: 1; }
     .timeline-item + .timeline-item::before { display: none; }
     .reply-item summary small { display: none; }
 }
+
+/* Saved AI answers */
+.editor-head h3 .count-badge { margin-left: .3rem; vertical-align: middle; }
+.editor-search { margin-top: .9rem; }
+.answer-item summary { align-items: flex-start; }
+.answer-item summary::before { margin-top: .1rem; }
+.answer-title { flex: 1; min-width: 0; display: grid; gap: .15rem; }
+.answer-title strong { font-size: .92rem; overflow-wrap: anywhere; }
+.answer-title strong::first-letter { text-transform: uppercase; }
+.answer-item[open] .answer-title .reply-summary { display: none; }
+.uses { flex: none; align-self: center; padding: .15rem .55rem; border-radius: 999px; background: var(--hover); color: var(--muted); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.uses.used { background: var(--pill-human); color: var(--pill-human-text); }
+.answer-item summary .icon-button { align-self: center; }
+.answer-body { padding-top: .8rem; display: grid; gap: .6rem; }
+.formatted { display: grid; gap: .45rem; font-size: .88rem; line-height: 1.55; }
+.formatted ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .2rem; }
+@media (max-width: 640px) {
+    .answer-item summary { flex-wrap: wrap; }
+    .answer-title { flex-basis: calc(100% - 1.5rem); }
+}
