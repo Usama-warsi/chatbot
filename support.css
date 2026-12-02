@@ -561,3 +561,51 @@ button.stat-card:disabled { opacity: 1; }
     .answer-item summary { flex-wrap: wrap; }
     .answer-title { flex-basis: calc(100% - 1.5rem); }
 }
+
+/* Chatbot settings: cards, switches, webhook choice and a sticky save bar */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bot-settings { background: transparent; border: 0; padding: 0; }
+.settings-form .editor-card:first-child { margin-top: 0; }
+.editor-card { background: var(--surface); box-shadow: 0 1px 2px var(--hover); }
+.editor-card .editor-card { background: var(--surface-2); box-shadow: none; }
+.card-body { margin-top: .4rem; }
+.card-body > label:first-child { margin-top: .5rem; }
+label .counter { float: right; font-weight: 500; font-size: .75rem; color: var(--muted); }
+.counter.near { color: var(--danger); }
+.prompt-box { min-height: 18rem; line-height: 1.55; font-size: .9rem; }
+.code-box { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; margin-top: .6rem; }
+.media-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .4rem 1.2rem; }
+.color-row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.swatch { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--primary); }
+.color-row input[type="color"] { width: 2.4rem; height: 2rem; padding: 0; border: 1px solid var(--line); border-radius: .5rem; background: none; cursor: pointer; }
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 0 .2rem; }
+.switch-row label { margin: 0; }
+.switch-row .hint { margin-top: .2rem; }
+.switch { appearance: none; flex: none; width: 2.6rem; height: 1.5rem; border-radius: 999px; background: var(--dot-off); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+.switch::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px var(--shadow); }
+.switch:checked { background: var(--success); }
+.switch:checked::after { transform: translateX(1.1rem); }
+.ai-status { margin: .8rem 0; padding: .6rem .8rem; border-radius: .6rem; background: var(--hover); color: var(--muted); font-size: .85rem; }
+.ai-status.on { background: var(--pill-human); color: var(--pill-human-text); }
+.webhook-list { display: grid; gap: .6rem; }
+.webhook-card { border: 1px solid var(--line); border-radius: .7rem; padding: .8rem .9rem .9rem; background: var(--surface-2); transition: border-color .15s; }
+.webhook-card.active { border-color: var(--success); }
+.webhook-head { display: flex; align-items: center; gap: .6rem; }
+.webhook-head .icon-button { margin-left: auto; width: 2rem; height: 2rem; }
+.radio-label { display: inline-flex; align-items: center; gap: .45rem; margin: 0; font-size: .85rem; cursor: pointer; }
+.field-grid { display: grid; grid-template-columns: minmax(10rem, 1fr) 2fr; gap: 0 .8rem; }
+.token-toggle { margin-top: .7rem; font-size: .82rem; }
+.off-card { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; margin: 0; font-weight: 500; }
+.off-card span { display: grid; gap: .15rem; }
+.off-card.active { border-color: var(--danger-line); }
+.save-bar { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--surface);
+    box-shadow: 0 -6px 20px var(--hover); color: var(--muted); font-size: .85rem; }
+.save-bar.dirty { border-color: var(--primary); color: var(--ivory); }
+.save-bar.dirty span::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--primary); margin-right: .5rem; vertical-align: middle; }
+@media (max-width: 640px) {
+    .field-grid { grid-template-columns: 1fr; }
+    .switch-row { align-items: flex-start; }
+}
+.bot-settings > .data-settings, .bot-settings > .danger-zone { background: var(--surface); border: 1px solid var(--line); border-radius: .8rem; padding: 1.1rem; }

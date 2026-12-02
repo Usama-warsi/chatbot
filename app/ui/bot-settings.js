@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { IconButton } from "./client";
 import { Headshot } from "./headshot";
 import { ProactiveEditor, QuickReplyEditor, SavedAnswers } from "./message-editors";
+import { Card, Counter, SWATCHES, Switch } from "./settings-kit";
+
+// What the form holds, without fields the server changes on every save, to tell whether anything is unsaved.
+function snapshot(bot, origins) {
+    const { revision, generated, ...fields } = bot;
+    return JSON.stringify({ ...fields, origins });
+}
 
 export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [bot, setBot] = useState(null);
@@ -14,6 +21,8 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
     const [notice, setNotice] = useState("");
     const [script, setScript] = useState("");
     const [answers, setAnswers] = useState(null);
+    const [saved, setSaved] = useState("");
+    const [showToken, setShowToken] = useState([]);
     const deleteDialog = useRef(null);
     const path = "/api/bots/" + id;
 
@@ -24,6 +33,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
             if (!active) return;
             setBot(data);
             setOrigins(data.origins.join("\n"));
+            setSaved(snapshot(data, data.origins.join("\n")));
         }).catch(problem => { if (active) setError(problem.message); });
         return () => { active = false; };
     }, [api, id, path]);
@@ -49,13 +59,18 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
         finally { setBusy(false); }
     }
 
+    const dirty = Boolean(bot) && snapshot(bot, origins) !== saved;
+    const activeHook = bot?.webhooks.find(hook => hook.id === bot.active_webhook);
+
     if (!bot) return <section className="thread bot-settings"><p role="status">{error || "Loading chatbot settings…"}</p></section>;
     return <section className="thread bot-settings">
-        {["widget", "ai"].includes(section) && <form onInvalidCapture={event => event.target.closest("details")?.setAttribute("open", "")} onSubmit={event => {
+        {["widget", "ai"].includes(section) && <form className="settings-form" onInvalidCapture={event => event.target.closest("details")?.setAttribute("open", "")} onSubmit={event => {
             event.preventDefault();
             run(async () => {
                 const updated = await api(path, { ...bot, origins: origins.split(/\r?\n/).map(line => line.trim()).filter(Boolean) });
                 update(updated);
+                setOrigins(updated.origins.join("\n"));
+                setSaved(snapshot(updated, updated.origins.join("\n")));
                 onSaved(updated);
                 if (section === "ai") setAnswers((await api(path + "/cache")).answers);
                 setNotice(updated.generated ? "Settings saved. Proactive messages were written from your AI instructions."
@@ -64,64 +79,98 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
         }}>
             <fieldset disabled={busy}>
                 {section === "widget" && <>
-                <h2>Appearance</h2>
-                <label htmlFor="bot-name">Chatbot name</label>
-                <input id="bot-name" value={bot.name} maxLength={80} required onChange={event => update({ name: event.target.value })} />
-                <Headshot id="ai-headshot" label="AI assistant headshot" avatar={bot.avatar} name={bot.name}
-                    disabled={busy} run={run} onChange={avatar => update({ avatar })} />
-                <Headshot id="launcher-icon" label="Chat button icon" avatar={bot.launcher_icon} fit="contain" placeholder="💬"
-                    disabled={busy} run={run} onChange={launcher_icon => update({ launcher_icon })} />
-                <p className="hint">Optional. A transparent PNG or WebP shows without the round background. Remove it to use the default button.</p>
-                <label htmlFor="bot-color">Widget color</label>
-                <input id="bot-color" type="color" value={bot.color} onChange={event => update({ color: event.target.value })} />
-                <label htmlFor="bot-greeting">Welcome message</label>
-                <textarea id="bot-greeting" value={bot.greeting} maxLength={500} required onChange={event => update({ greeting: event.target.value })} />
-                <label htmlFor="bot-origins">Website origins, one per line</label>
-                <textarea id="bot-origins" value={origins} placeholder="https://example.com" onChange={event => setOrigins(event.target.value)} />
-                <label className="inline-field"><input type="checkbox" checked={Boolean(bot.auto_open)}
-                    onChange={event => update({ auto_open: event.target.checked })} /> Open the chat automatically on every page load</label>
-                <p className="hint">When off, the chat opens by itself only on a visitor's first visit.</p>
+                <Card title="Identity" description="How the assistant introduces itself and looks on your website.">
+                    <label htmlFor="bot-name">Chatbot name</label>
+                    <input id="bot-name" value={bot.name} maxLength={80} required onChange={event => update({ name: event.target.value })} />
+                    <div className="media-row">
+                        <Headshot id="ai-headshot" label="Assistant photo" avatar={bot.avatar} name={bot.name}
+                            disabled={busy} run={run} onChange={avatar => update({ avatar })} />
+                        <Headshot id="launcher-icon" label="Chat button icon" avatar={bot.launcher_icon} fit="contain" placeholder="💬"
+                            disabled={busy} run={run} onChange={launcher_icon => update({ launcher_icon })} />
+                    </div>
+                    <p className="hint">A transparent PNG or WebP button icon shows without the round background. Leave it empty for the default button.</p>
+                    <label htmlFor="bot-color">Brand color</label>
+                    <div className="color-row">
+                        {SWATCHES.map(color => <button key={color} type="button" className="swatch" style={{ background: color }}
+                            aria-label={"Use " + color} aria-pressed={bot.color.toLowerCase() === color} onClick={() => update({ color })} />)}
+                        <input id="bot-color" type="color" value={bot.color} aria-label="Custom color" onChange={event => update({ color: event.target.value })} />
+                        <code>{bot.color}</code>
+                    </div>
+                </Card>
+                <Card title="Welcome & behavior" description="What visitors see first and when the chat opens.">
+                    <label htmlFor="bot-greeting">Welcome message <Counter value={bot.greeting} max={500} /></label>
+                    <textarea id="bot-greeting" rows={2} value={bot.greeting} maxLength={500} required onChange={event => update({ greeting: event.target.value })} />
+                    <p className="hint">Shown when there are no proactive messages. {"{agent}"} is replaced with the chatbot name.</p>
+                    <Switch id="auto-open" checked={bot.auto_open} onChange={auto_open => update({ auto_open })}
+                        label="Open the chat on every page load" description="When off, the chat opens by itself only on a visitor's first visit." />
+                </Card>
                 <ProactiveEditor bot={bot} busy={busy} onChange={nudges => update({ nudges })} onGenerate={() => run(async () => {
                     const { nudges } = await api(path + "/nudges", {});
                     update({ nudges });
                     setNotice("Messages written from your saved AI instructions. Review them, then save.");
                 })} />
+                <Card title="Websites" description="The chat only works on these addresses. Add each one on its own line, like https://example.com.">
+                    <label htmlFor="bot-origins" className="sr-only">Website origins</label>
+                    <textarea id="bot-origins" rows={3} value={origins} placeholder="https://example.com" onChange={event => setOrigins(event.target.value)} />
+                </Card>
                 </>}
                 {section === "ai" && <>
-                <h2>AI configuration</h2>
-                <label htmlFor="bot-prompt">AI instructions</label>
-                <textarea id="bot-prompt" rows={4} value={bot.prompt} maxLength={4000} onChange={event => update({ prompt: event.target.value })} />
-                <div className="settings-heading">
-                    <h3>n8n webhooks</h3>
-                    <button type="button" className="secondary" disabled={bot.webhooks.length >= 10} onClick={() => {
+                <Card title="AI instructions" description="Tell the assistant who it is and what it knows: your services, prices, contact details and anything it must never say.">
+                    <label htmlFor="bot-prompt">Instructions <Counter value={bot.prompt} max={4000} /></label>
+                    <textarea id="bot-prompt" className="prompt-box" rows={14} value={bot.prompt} maxLength={4000}
+                        placeholder={"You are Sam, the assistant for …\n\nServices:\n- …\n\nContact: …"} onChange={event => update({ prompt: event.target.value })} />
+                </Card>
+                <Card title="AI connection" description="The n8n webhook that writes the AI replies. Choose which one is in use, or turn the AI off."
+                    actions={<button type="button" className="secondary small" disabled={bot.webhooks.length >= 10} onClick={() => {
                         const id = crypto.randomUUID();
                         update({ webhooks: [...bot.webhooks, { id, name: "", url: "" }], active_webhook: bot.active_webhook || id });
-                    }}>Add webhook</button>
-                </div>
-                {bot.webhooks.map(hook => <fieldset key={hook.id} className="hook">
-                    <label htmlFor={hook.id + "-name"}>Webhook name</label>
-                    <input id={hook.id + "-name"} value={hook.name} maxLength={80} required onChange={event => changeWebhook(hook.id, { name: event.target.value })} />
-                    <label htmlFor={hook.id + "-url"}>Production webhook URL</label>
-                    <input id={hook.id + "-url"} type="url" value={hook.url} required onChange={event => changeWebhook(hook.id, { url: event.target.value })} />
-                    <label htmlFor={hook.id + "-token"}>Bearer token</label>
-                    <input id={hook.id + "-token"} type="password" autoComplete="new-password" value={hook.token || ""}
-                        placeholder={hook.hasToken ? "Saved token" : "Optional"} disabled={hook.clearToken}
-                        onChange={event => changeWebhook(hook.id, { token: event.target.value })} />
-                    {hook.hasToken && <label className="inline-field"><input type="checkbox" checked={Boolean(hook.clearToken)}
-                        onChange={event => changeWebhook(hook.id, { clearToken: event.target.checked })} /> Remove saved token</label>}
-                    <IconButton icon="trash" label="Remove webhook" danger onClick={() => update({
-                        webhooks: bot.webhooks.filter(item => item.id !== hook.id),
-                        active_webhook: bot.active_webhook === hook.id ? null : bot.active_webhook
-                    })} />
-                </fieldset>)}
-                <label className="inline-field"><input type="checkbox" checked={Boolean(bot.cache_replies)}
-                    onChange={event => update({ cache_replies: event.target.checked })} /> Save AI answers and reuse them for repeated questions</label>
-                <p className="hint">A question that asks the same thing as an earlier one gets the saved answer without calling the webhook. Saved answers expire after 30 days and are cleared when the AI instructions change.</p>
-                <label htmlFor="active-hook">Active webhook</label>
-                <select id="active-hook" value={bot.active_webhook || ""} onChange={event => update({ active_webhook: event.target.value || null })}>
-                    <option value="">AI disabled</option>
-                    {bot.webhooks.map(hook => <option key={hook.id} value={hook.id}>{hook.name || "New webhook"}</option>)}
-                </select>
+                    }}>+ Add webhook</button>}>
+                    <p className={"ai-status" + (activeHook ? " on" : "")} role="status">
+                        {activeHook ? <>AI is on · using <strong>{activeHook.name || "new webhook"}</strong></> : "AI is off. Visitors wait for a support agent."}</p>
+                    <div className="webhook-list">
+                        {bot.webhooks.map(hook => <div key={hook.id} className={"webhook-card" + (bot.active_webhook === hook.id ? " active" : "")}>
+                            <div className="webhook-head">
+                                <label className="radio-label"><input type="radio" name="active-webhook" checked={bot.active_webhook === hook.id}
+                                    onChange={() => update({ active_webhook: hook.id })} /> Use this webhook</label>
+                                {bot.active_webhook === hook.id && <span className="badge">Active</span>}
+                                <IconButton icon="trash" label="Remove webhook" danger onClick={() => update({
+                                    webhooks: bot.webhooks.filter(item => item.id !== hook.id),
+                                    active_webhook: bot.active_webhook === hook.id ? null : bot.active_webhook
+                                })} />
+                            </div>
+                            <div className="field-grid">
+                                <div>
+                                    <label htmlFor={hook.id + "-name"}>Name</label>
+                                    <input id={hook.id + "-name"} value={hook.name} maxLength={80} required placeholder="Main AI"
+                                        onChange={event => changeWebhook(hook.id, { name: event.target.value })} />
+                                </div>
+                                <div>
+                                    <label htmlFor={hook.id + "-url"}>Production webhook URL</label>
+                                    <input id={hook.id + "-url"} type="url" value={hook.url} required placeholder="https://…/webhook/…"
+                                        onChange={event => changeWebhook(hook.id, { url: event.target.value })} />
+                                </div>
+                            </div>
+                            {showToken.includes(hook.id) || hook.token ? <>
+                                <label htmlFor={hook.id + "-token"}>Bearer token</label>
+                                <input id={hook.id + "-token"} type="password" autoComplete="new-password" value={hook.token || ""}
+                                    placeholder={hook.hasToken ? "Saved token" : "Optional"} disabled={hook.clearToken}
+                                    onChange={event => changeWebhook(hook.id, { token: event.target.value })} />
+                                {hook.hasToken && <label className="inline-field"><input type="checkbox" checked={Boolean(hook.clearToken)}
+                                    onChange={event => changeWebhook(hook.id, { clearToken: event.target.checked })} /> Remove saved token</label>}
+                            </> : <button type="button" className="link-button token-toggle" onClick={() => setShowToken(list => [...list, hook.id])}>
+                                {hook.hasToken ? "🔒 Token saved · change" : "+ Add a bearer token (optional)"}</button>}
+                        </div>)}
+                        <label className={"webhook-card off-card" + (bot.active_webhook ? "" : " active")}>
+                            <input type="radio" name="active-webhook" checked={!bot.active_webhook} onChange={() => update({ active_webhook: null })} />
+                            <span><strong>AI off</strong><small className="muted">Every message waits for a person in the inbox. Quick replies still answer.</small></span>
+                        </label>
+                    </div>
+                </Card>
+                <Card title="Save on AI costs">
+                    <Switch id="cache-replies" checked={bot.cache_replies} onChange={cache_replies => update({ cache_replies })}
+                        label="Reuse AI answers for repeated questions"
+                        description="When someone asks what an earlier visitor asked, they get the saved answer without calling the AI. Answers expire after 30 days and reset when the instructions change." />
+                </Card>
                 <QuickReplyEditor replies={bot.quick_replies} busy={busy} onChange={quick_replies => update({ quick_replies })}
                     canGenerate={Boolean(bot.prompt && bot.active_webhook)} onGenerate={() => run(async () => {
                         const { replies } = await api(path + "/quick-replies", {});
@@ -129,7 +178,10 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                         setNotice(`The AI wrote ${replies.length} quick ${replies.length === 1 ? "reply" : "replies"}. Review them, then save.`);
                     })} />
                 </>}
-                <div className="settings-footer"><button type="submit">Save settings</button></div>
+                <div className={"save-bar" + (dirty ? " dirty" : "")}>
+                    <span role="status">{busy ? "Saving…" : dirty ? "You have unsaved changes" : "All changes saved"}</span>
+                    <button type="submit" disabled={!dirty}>Save settings</button>
+                </div>
             </fieldset>
         </form>}
         {section === "ai" && answers && <SavedAnswers answers={answers} busy={busy}
@@ -145,17 +197,13 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 }] });
                 setNotice("Added to quick replies above. Shorten its button text, then save settings.");
             }} />}
-        {section === "widget" && <div className="embed-settings">
-            <div className="settings-heading">
-                <h2>Website embed</h2>
-                <button type="button" className="secondary" onClick={() => run(async () => {
-                    await navigator.clipboard.writeText(script);
-                    setNotice("Embed code copied.");
-                })}>Copy code</button>
-            </div>
-            <textarea id="embed-code" aria-label="Embed code" readOnly rows={3} value={script} onFocus={event => event.target.select()} />
-            <p className="hint">Paste this before the closing <code>&lt;/body&gt;</code> tag, then add the website origin above.</p>
-        </div>}
+        {section === "widget" && <Card title="Add the chat to your website" description="Paste this before the closing </body> tag on every page, then make sure the website is listed above."
+            actions={<button type="button" className="secondary small" onClick={() => run(async () => {
+                await navigator.clipboard.writeText(script);
+                setNotice("Embed code copied.");
+            })}>Copy code</button>}>
+            <textarea id="embed-code" className="code-box" aria-label="Embed code" readOnly rows={2} value={script} onFocus={event => event.target.select()} />
+        </Card>}
         {section === "data" && <div className="data-settings">
             <h2>Export</h2>
             <p className="hint">Download a copy at any time. Settings and chats are separate files.</p>
@@ -178,6 +226,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                     if (!window.confirm(`Replace the appearance, instructions, quick replies and proactive messages of ${bot.name} with the settings from ${data.chatbot || "this file"}?`)) return;
                     const updated = await api(path + "/import", { revision: bot.revision, file: data });
                     update(updated);
+                    setSaved(snapshot(updated, origins));
                     onSaved(updated);
                     setNotice("Settings imported from " + (data.chatbot || "the file") + ".");
                 });
