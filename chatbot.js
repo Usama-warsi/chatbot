@@ -45,8 +45,8 @@ const CHAT_CONFIG = {
     domain: window.location.hostname,
     color: "#0d6efd",
     icon: "",
-    poweredBy: "",
-    poweredByUrl: "",
+    poweredBy: "Cynn Studios",
+    poweredByUrl: "https://cynnstudios.com",
     // Text prompt: tell the bot who it is and what it knows about this website
     prompt: "You are a friendly assistant for this website. Help visitors with their questions about our services.",
     // Optional: API URL that returns this website's data (packages, products, prices...). Leave "" if none.
@@ -103,6 +103,9 @@ p { margin: 0; }
 #ai-quick-replies button:hover { background: rgba(var(--ai-accent-rgb), .08); }
 #ai-quick-replies button:disabled { opacity: .5; cursor: default; }
 #ai-chat-container.dark #ai-quick-replies { background: #111827; }
+#ai-download { background: transparent; border: none; color: inherit; font-size: 16px; padding: 6px; border-radius: 8px; cursor: pointer; }
+#ai-download[hidden] { display: none; }
+#ai-download:hover { background: rgba(255,255,255,.15); }
 .ai-rating { display: grid; justify-items: center; gap: 6px; margin: 14px 0; padding: 12px; border-radius: 12px; background: rgba(var(--ai-accent-rgb), .08); text-align: center; font-size: 13px; }
 .ai-rating div { display: flex; gap: 2px; }
 .ai-rating button { background: none; border: 0; cursor: pointer; font-size: 24px; line-height: 1; color: #c4c9d4; padding: 2px; }
@@ -463,7 +466,10 @@ ${PROMPT}`,
     chatContainer.innerHTML = `
         <div id="ai-chat-header">
             <span id="ai-header-name">${AGENT_HTML}</span>
-            <button id="ai-mode-toggle">🌙</button>
+            <div style="display: flex; gap: 2px;">
+                <button id="ai-download" type="button" title="Download transcript" aria-label="Download transcript" hidden>⬇</button>
+                <button id="ai-mode-toggle">🌙</button>
+            </div>
         </div>
         <div id="ai-chat-body"> <div id="ai-agent-profile-card" style="display: flex; flex-direction: column; align-items: center; padding: 24px 0 12px 0;">
             <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--ai-accent-focus); display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
@@ -782,8 +788,9 @@ ${PROMPT}`,
         }
         $("ai-chat-footer").before(quick);
 
-        // Proactive messages appear once the visitor has spent each delay on the website, across
-        // page loads, until they write. They are saved with the visitor's first message.
+        // Proactive messages replace the greeting: the first appears when the page loads and each
+        // next one its delay after the previous, across page loads, until the visitor writes.
+        // They are saved with the visitor's first message.
         const NUDGES = Array.isArray(cfg.nudges) ? cfg.nudges : [];
         const nudgeKey = "ai_nudges_" + cfg.chatbotId + "_" + session;
         const introBubbles = [];
@@ -813,18 +820,20 @@ ${PROMPT}`,
                 const nudge = NUDGES.find(entry => entry.id === item.id);
                 if (nudge) showNudge(nudge, false);
             }
-            for (const nudge of NUDGES) {
-                if (visit.shown.some(item => item.id === nudge.id)) continue;
-                const wait = visit.start + nudge.delay * 1000 - Date.now();
+            let due = visit.start;
+            NUDGES.forEach((nudge, index) => {
+                if (index) due += nudge.delay * 1000;
+                if (visit.shown.some(item => item.id === nudge.id)) return;
+                const wait = due - Date.now();
                 // Skip messages that fell due while the visitor was away from the website.
-                if (wait < -30000) continue;
+                if (wait < -30000) return;
                 nudgeTimers.push(setTimeout(() => {
                     if (revision !== 0 || sending) return;
                     visit.shown.push({ id: nudge.id, at: new Date().toISOString() });
                     saveVisit();
                     showNudge(nudge, true);
                 }, Math.max(0, wait)));
-            }
+            });
         }
         function stopNudges() {
             nudgeTimers.forEach(clearTimeout);
@@ -864,6 +873,33 @@ ${PROMPT}`,
             chatBody.appendChild(typing);
             chatBody.scrollTop = chatBody.scrollHeight;
         }
+
+        // Saves the conversation shown to the visitor as a plain text file.
+        let transcript = [];
+        const download = $("ai-download");
+        download.onclick = () => {
+            const name = message => message.role === "visitor" ? "You"
+                : message.actor?.name || (message.role === "agent" ? defaultAgent.name : message.role === "ai" ? assistant.name : "");
+            const lines = transcript.map(message => {
+                const time = message.at ? new Date(message.at).toLocaleString() : "";
+                const text = message.events?.length
+                    ? message.events.map(event => event.actor.name + (event.kind === "left" ? " left the chat" : " joined the chat")).join(", ")
+                    : message.text;
+                const who = name(message);
+                return "[" + time + "] " + (who ? who + ": " : "") + text;
+            });
+            // Windows line endings so the file reads correctly in Notepad too.
+            const text = "Chat with " + AGENT + " - " + location.host + "\r\nDownloaded " + new Date().toLocaleString() +
+                "\r\n\r\n" + lines.join("\r\n\r\n") + "\r\n";
+            const file = new Blob([text], { type: "text/plain;charset=utf-8" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(file);
+            link.download = "chat-transcript-" + new Date().toISOString().slice(0, 10) + ".txt";
+            root.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        };
 
         function showMessage(message) {
             const events = message.events;
@@ -1002,9 +1038,11 @@ ${PROMPT}`,
             if (chat.channel) connect(chat.channel);
             if (chat.revision < revision) return;
             if (chat.revision === 0 && revision === -1) {
-                greeting = renderMessage(GREETING, "bot", false);
-                chatBody.appendChild(greeting);
-                startNudges();
+                if (NUDGES.length) startNudges();
+                else {
+                    greeting = renderMessage(GREETING, "bot", false);
+                    chatBody.appendChild(greeting);
+                }
                 if (AUTO_OPEN && !getCookie("ai_support_greeted_" + cfg.chatbotId)) opened = true;
                 setCookie("ai_support_greeted_" + cfg.chatbotId, "1", 30);
             }
@@ -1039,6 +1077,8 @@ ${PROMPT}`,
             }
             showTyping(live ? chat.typingAgent?.name || "" : chat.pending && chat.aiEnabled !== false ? assistant.name : "");
             showRating(chat);
+            transcript = chat.messages;
+            if (download.hidden !== !transcript.length) download.hidden = !transcript.length;
             const quickHidden = !quick.childElementCount || live;
             if (quick.hidden !== quickHidden) quick.hidden = quickHidden;
         }
@@ -1070,7 +1110,8 @@ ${PROMPT}`,
             sendBtn.disabled = true;
             retry = retry?.text === text ? retry : { text, id: crypto.randomUUID() };
             // A new chat starts with the greeting and the proactive messages the visitor saw.
-            const intro = revision === 0 && [{ id: "greeting", at: new Date(visit.start).toISOString() }, ...visit.shown];
+            const intro = revision === 0 && (NUDGES.length ? visit.shown
+                : [{ id: "greeting", at: new Date(visit.start).toISOString() }]);
             try {
                 show(await request(intro ? { ...retry, intro } : retry));
                 retry = undefined;

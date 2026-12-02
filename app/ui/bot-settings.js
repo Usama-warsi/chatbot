@@ -87,7 +87,7 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                 <div className="settings-heading">
                     <h3>Proactive messages</h3>
                     <button type="button" className="secondary" disabled={bot.nudges.length >= 10} onClick={() => update({
-                        nudges: [...bot.nudges, { id: crypto.randomUUID(), delay: (bot.nudges.at(-1)?.delay || 0) + 10, text: "" }]
+                        nudges: [...bot.nudges, { id: crypto.randomUUID(), delay: bot.nudges.length ? 10 : 0, text: "" }]
                     })}>Add message</button>
                 </div>
                 <div className="settings-heading">
@@ -98,18 +98,20 @@ export default function BotSettings({ id, section, api, onSaved, onDeleted }) {
                         setNotice("Messages written from your saved AI instructions. Review them, then save.");
                     })}>Generate from AI instructions</button>
                 </div>
-                <p className="hint">Sent after the visitor has been on your website for the given time, even while they browse other pages, until they reply. They are saved in the chat with the visitor's first message. These messages do not use the AI.</p>
+                <p className="hint">They replace the welcome message. The first appears as soon as the page loads, and each next one the given seconds after the previous, even while the visitor browses other pages, until they reply. They are saved in the chat with the visitor's first message and do not call the AI.</p>
                 {!bot.nudges.length && <button type="button" className="secondary" onClick={() => update({ nudges: [
-                    [5, "How can we help you today? 😊"],
+                    [0, "How can we help you today? 😊"],
                     [10, "Welcome to " + bot.name + "! We'd love to tell you what we do."],
-                    [20, "Here's what we offer: [list your services]."],
-                    [40, "Which service are you interested in? Ask me anything about it."],
-                    [60, "🎉 Special offer: [describe your current offer]. Reply to claim it!"]
+                    [10, "Here's what we offer: [list your services]."],
+                    [20, "Which service are you interested in? Ask me anything about it."],
+                    [20, "🎉 Special offer: [describe your current offer]. Reply to claim it!"]
                 ].map(([delay, text]) => ({ id: crypto.randomUUID(), delay, text })) })}>Add suggested messages</button>}
-                {bot.nudges.map(nudge => <fieldset key={nudge.id} className="hook">
-                    <label htmlFor={nudge.id + "-delay"}>Send after (seconds on the website)</label>
-                    <input id={nudge.id + "-delay"} type="number" min={1} max={3600} required value={nudge.delay}
+                {bot.nudges.map((nudge, index) => <fieldset key={nudge.id} className="hook">
+                    {index ? <>
+                    <label htmlFor={nudge.id + "-delay"}>Seconds after the previous message</label>
+                    <input id={nudge.id + "-delay"} type="number" min={0} max={3600} required value={nudge.delay}
                         onChange={event => changeNudge(nudge.id, { delay: event.target.value === "" ? "" : Number(event.target.value) })} />
+                    </> : <p className="hint">Shown as soon as the page loads.</p>}
                     <label htmlFor={nudge.id + "-text"}>Message{nudge.auto ? " (written by AI)" : ""}</label>
                     <textarea id={nudge.id + "-text"} rows={3} maxLength={500} required value={nudge.text}
                         onChange={event => changeNudge(nudge.id, { text: event.target.value })} />
